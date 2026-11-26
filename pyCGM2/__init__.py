@@ -80,6 +80,7 @@ if MOVECKPATH is None:
     LOGGER.logger.error("No moveck path defined in .env file, moveck related implementation will not work.")
 else:
     sys.path.append(MOVECKPATH)
+    MOVECK_PIPE_EXE = os.getenv("PIPE_EXE")
 
 
 FLOW_GAITLAB_FOLDER_PATH = os.getenv("FLOW_GAITLAB_FOLDER_PATH")  
