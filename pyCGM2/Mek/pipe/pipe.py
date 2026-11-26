@@ -61,6 +61,47 @@ class PipeSessionSingleFileProcedure(object):
         return render
 
 
+class PipeSessionMultipleFileProcedure(object):
+    """Build a Pipe session from several trials of the same folder.
+
+    Duplicated filenames are listed once, in their first order of appearance.
+
+    Args:
+        trial_names (list of str): Trial filenames (with their ``.c3d`` extension).
+        type (str, optional): Measurement type of every trial. Defaults to ``"Dynamic"``.
+
+    Raises:
+        ValueError: if ``trial_names`` is empty.
+
+    Example:
+
+    .. code-block:: python
+
+        mp = PipeSessionMultipleFileProcedure(["jump 01.c3d", "jump 02.c3d"], type="Dynamic")
+        PipeSessionBuilderFilter(mp).run(data_path)  # writes data_path/pipe/_session.yaml
+    """
+
+    def __init__(self, trial_names, type="Dynamic"):
+        self.m_trial_names = list(dict.fromkeys(trial_names))
+        if not self.m_trial_names:
+            raise ValueError("PipeSessionMultipleFileProcedure needs at least one trial")
+        self.m_type = type
+
+    def run(self, data_path):
+        """Render the session file content.
+
+        Args:
+            data_path (str): Folder of the trials.
+
+        Returns:
+            str: YAML content of the session.
+        """
+        trials = [build_trial(data_path, name, self.m_type) for name in self.m_trial_names]
+
+        env = Environment(loader=BaseLoader(), trim_blocks=False, lstrip_blocks=False)
+        return env.from_string(TEMPLATE).render(trials=trials)
+
+
 
 
 class PipeSessionFlowUserSettingsProcedure(object):
@@ -110,7 +151,8 @@ class PipeSessionBuilderFilter(object):
     The file is written in the ``pipe`` sub-folder of the data path.
 
     Args:
-        procedure: Session procedure (:class:`PipeSessionSingleFileProcedure` or
+        procedure: Session procedure (:class:`PipeSessionSingleFileProcedure`,
+            :class:`PipeSessionMultipleFileProcedure` or
             :class:`PipeSessionFlowUserSettingsProcedure`).
     """
 
