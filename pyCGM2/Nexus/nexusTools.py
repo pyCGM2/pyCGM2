@@ -585,8 +585,10 @@ def appendAnalysisParameters(NEXUS, acq:btk.btkAcquisition):
    
     parameters = btkTools.getAllParamAnalysis(acq)
 
-
     for parameter in parameters:
+        if parameter["context"] != "General":
+            parameter["name"] = parameter["context"] +"_"+ parameter["name"]
+    
         parameter["name"] = parameter["name"].replace(":","_")
         if NEXUS.GetAnalysisParam(parameter["subject"],parameter["name"])[1]:
             NEXUS.SetAnalysisParam(parameter["subject"],parameter["name"],parameter["value"])
