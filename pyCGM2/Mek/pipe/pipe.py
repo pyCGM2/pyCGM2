@@ -5,6 +5,10 @@ from pathlib import Path
 from jinja2 import Environment, BaseLoader
 from pyCGM2.Utils import files
 from pyCGM2.flow import settingsHandler
+from collections.abc import Iterable
+import pyCGM2
+
+LOGGER = pyCGM2.LOGGER
 
 
 TEMPLATE = """Trials:
@@ -145,6 +149,9 @@ class PipeSessionFlowUserSettingsProcedure(object):
 
 
 
+
+
+
 class PipeSessionBuilderFilter(object):
     """Filter writing the YAML session file of a Pipe session.
 
@@ -179,13 +186,6 @@ class PipeSessionBuilderFilter(object):
         Path(sessionPathFile).write_text(render, encoding="utf-8") 
 
 
-
-
-
-
-
-PIPE_EXE = os.getenv("PIPE_EXE")
-
 def run_pipe(
     environment,
     dependencies_folder,
@@ -195,24 +195,34 @@ def run_pipe(
     source,
     overwrite=True,
     quiet=False,
-    pipe_exe=PIPE_EXE):
-
+    pipe_exe=None,
+    check=False,
+    timeout=None,
+):
     """Build and run the Pipe command.
 
     Args:
         environment (str | Path): Environment file.
-        dependencies_folder (str | Path): Folder of the pipeline dependencies.
+        dependencies_folder (str | Path | Iterable[str | Path]): Folder(s) of the
+            pipeline dependencies. Each folder is passed with its own ``-f`` flag.
         pipeline (str): Pipeline name.
         destination (str | Path): Output (h5) file.
         session (str | Path): Session (YAML) file.
         source (str | Path): Source folder.
         overwrite (bool, optional): Overwrite the destination. Defaults to True.
         quiet (bool, optional): Quiet mode. Defaults to False.
-        pipe_exe (str, optional): Path of the Pipe executable. Defaults to the ``PIPE_EXE``
-            environment variable.
+        pipe_exe (str | Path, optional): Path of the Pipe executable.
+            Defaults to the ``PIPE_EXE`` environment variable.
+        check (bool, optional): Raise ``CalledProcessError`` on non-zero exit.
+            Defaults to False.
+        timeout (float, optional): Timeout in seconds. Defaults to None.
 
     Returns:
         subprocess.CompletedProcess: Result of the command.
+
+    Raises:
+        FileNotFoundError: If the Pipe executable cannot be found.
+        ValueError: If no dependencies folder is given.
 
     Example:
 
@@ -220,7 +230,7 @@ def run_pipe(
 
         result = run_pipe(
             environment=MOVECK_BASE / envFile,
-            dependencies_folder=MOVECK_BASE / "pipelines/",
+            dependencies_folder=[MOVECK_BASE / "pipelines", MOVECK_BASE / "custom"],
             pipeline=pipelineName,
             destination=f"{main_path}/{output_h5file}",
             session=f"{main_path}/{output_file}",  # the generated YAML
@@ -232,25 +242,31 @@ def run_pipe(
 
 
 
-    def cmd_list_to_string(cmd):
-        """Convert a subprocess argument list into a string usable in a Windows console."""
-        parts = []
-        for arg in cmd:
-            # On entoure de guillemets tout argument contenant un espace
-            if " " in arg:
-                parts.append(f'"{arg}"')
-            else:
-                parts.append(arg)
-        return " ".join(parts)
+    def _as_list(value):
+        """Return a list of str from a single path or an iterable of paths."""
+        if isinstance(value, (str, Path)):
+            return [str(value)]
+        if isinstance(value, Iterable):
+            return [str(v) for v in value]
+        raise TypeError(f"Unsupported type for path(s): {type(value)!r}")
 
+    pipe_exe = pipe_exe or os.getenv("PIPE_EXE")
+    if not pipe_exe:
+        raise FileNotFoundError(
+            "Pipe executable not defined: pass `pipe_exe` or set PIPE_EXE."
+        )
+    if not Path(pipe_exe).is_file():
+        raise FileNotFoundError(f"Pipe executable not found: {pipe_exe}")
 
-    
+    folders = _as_list(dependencies_folder)
+    if not folders:
+        raise ValueError("At least one dependencies folder is required.")
 
-    cmd = [
-        pipe_exe,
-        "-e", str(environment),
-        "-f", str(dependencies_folder),
-        "-p", pipeline,
+    cmd = [str(pipe_exe), "-e", str(environment)]
+    for folder in folders:
+        cmd += ["-f", folder]
+    cmd += [
+        "-p", str(pipeline),
         "-d", str(destination),
         "-i", str(session),
         "-r", str(source),
@@ -260,9 +276,14 @@ def run_pipe(
     if quiet:
         cmd.append("-q")
 
+    LOGGER.logger.debug("Pipe command: %s", subprocess.list2cmdline(cmd))
 
-    out = cmd_list_to_string(cmd)  # Convert command list to string for debugging
-
-
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(
+        cmd, capture_output=True, text=True, check=check, timeout=timeout
+    )
+    if result.returncode != 0:
+        LOGGER.logger.error("Pipe failed (code %s):\n%s", result.returncode, result.stderr)
     return result
+    
+
+    
