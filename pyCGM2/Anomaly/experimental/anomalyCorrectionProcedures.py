@@ -3,7 +3,6 @@
 Not used by the CGM pipelines.
 """
 from scipy.cluster.hierarchy import dendrogram
-from sklearn.cluster import AgglomerativeClustering
 import numpy as np
 import btk
 
@@ -99,6 +98,13 @@ class MarkerAnomalyCorrectionProcedure(AnomalyCorrectionProcedure):
         Returns:
             btk.btkAcquisition: The acquisition object after applying anomaly corrections.
         """
+
+        # optional dependency: only this experimental procedure needs scikit-learn
+        try:
+            from sklearn.cluster import AgglomerativeClustering
+        except ImportError as e:
+            raise ImportError("[pyCGM2] MarkerAnomalyCorrectionProcedure requires scikit-learn "
+                              "(conda install scikit-learn)") from e
 
         ff = acq.GetFirstFrame()
 

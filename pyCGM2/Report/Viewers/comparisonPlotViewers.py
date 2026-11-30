@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 import pyCGM2; LOGGER = pyCGM2.LOGGER
 import matplotlib.pyplot as plt
-import seaborn as sns
 
 # pyCGM2
 import pyCGM2
@@ -19,6 +18,32 @@ from pyCGM2.Processing.analysis import Analysis
 
 from pyCGM2.Report.normativeDatasets import NormativeData
 from typing import List, Tuple, Dict, Optional, Union, Callable
+
+
+def _groupedMeanBarplot(ax: plt.Axes, df: pd.DataFrame, x: str, y: str, hue: str,
+                        palette: List[str], alpha: float = 0.6, width: float = 0.8):
+    """Plot the mean of `y` per `x` category, with one bar per `hue` level.
+
+    Categories and hue levels keep their order of appearance in `df`.
+    """
+    xLevels = list(pd.unique(df[x]))
+    hueLevels = list(pd.unique(df[hue]))
+    means = df.groupby([x, hue], sort=False)[y].mean()
+
+    barWidth = width / max(len(hueLevels), 1)
+    xPos = np.arange(len(xLevels))
+    for i, hueLevel in enumerate(hueLevels):
+        heights = [means.get((xLevel, hueLevel), np.nan) for xLevel in xLevels]
+        offset = (i - (len(hueLevels) - 1) / 2) * barWidth
+        ax.bar(xPos + offset, heights, width=barWidth,
+               color=palette[i % len(palette)], alpha=alpha, label=hueLevel)
+
+    ax.set_xticks(xPos)
+    ax.set_xticklabels(xLevels)
+    ax.set_xlabel(x)
+    ax.set_ylabel(y)
+    if hueLevels:
+        ax.legend(title=hue)
 
 
 
@@ -1423,63 +1448,21 @@ class MapComparisonViewer(plotViewers.PlotViewer):
         })
         
 
-        sns.barplot(
-                data=df[df.Label=="GPS"], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["black","red","blue"], alpha=.6,
-            ax=self.fig.axes[0])
-        
-        sns.barplot(
-                data=df[(df.Label=="LPelvisAngles") & (df.Axis=="X")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[1])
-        
-        sns.barplot(
-                data=df[(df.Label=="LPelvisAngles") & (df.Axis=="Y")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red"], alpha=.6,
-            ax=self.fig.axes[2])
-    
-        sns.barplot(
-                data=df[(df.Label=="LPelvisAngles") & (df.Axis=="Z")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red"], alpha=.6,
-            ax=self.fig.axes[3])
-
-        sns.barplot(
-                data=df[(df.Label=="HipAngles") & (df.Axis=="X")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[4])
-        sns.barplot(
-                data=df[(df.Label=="HipAngles") & (df.Axis=="Y")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[5])
-        sns.barplot(
-                data=df[(df.Label=="HipAngles") & (df.Axis=="Z")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[6])
-
-        sns.barplot(
-                data=df[(df.Label=="KneeAngles") & (df.Axis=="X")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[7])
-
-        sns.barplot(
-                data=df[(df.Label=="AnkleAngles") & (df.Axis=="X")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[8])
-
-        sns.barplot(
-                data=df[(df.Label=="FootProgressAngles") & (df.Axis=="Z")], 
-                x="Legend", y="Values", hue="Context",
-                errorbar=None, palette=["red","blue"], alpha=.6,
-            ax=self.fig.axes[9])
+        panels = [
+            (df.Label == "GPS", ["black", "red", "blue"]),
+            ((df.Label == "LPelvisAngles") & (df.Axis == "X"), ["red", "blue"]),
+            ((df.Label == "LPelvisAngles") & (df.Axis == "Y"), ["red"]),
+            ((df.Label == "LPelvisAngles") & (df.Axis == "Z"), ["red"]),
+            ((df.Label == "HipAngles") & (df.Axis == "X"), ["red", "blue"]),
+            ((df.Label == "HipAngles") & (df.Axis == "Y"), ["red", "blue"]),
+            ((df.Label == "HipAngles") & (df.Axis == "Z"), ["red", "blue"]),
+            ((df.Label == "KneeAngles") & (df.Axis == "X"), ["red", "blue"]),
+            ((df.Label == "AnkleAngles") & (df.Axis == "X"), ["red", "blue"]),
+            ((df.Label == "FootProgressAngles") & (df.Axis == "Z"), ["red", "blue"]),
+        ]
+        for ax, (mask, palette) in zip(self.fig.axes, panels):
+            _groupedMeanBarplot(ax, df[mask], x="Legend", y="Values", hue="Context",
+                                palette=palette, alpha=.6)
 
             
 

@@ -84,9 +84,7 @@ html_logo = '_static/pyCGM2-logo2.png'
 autosectionlabel_prefix_document = True
 
 # modules not available when building the documentation (proprietary or optional packages).
-# pyCGM2.Cycles.cycleUtils was removed but is still imported by pyCGM2.Mek.mek.mekPlot.
-autodoc_mock_imports = ["viconnexusapi", "ViconNexus", "moveck", "qtm", "companion",
-                        "pyCGM2.Cycles.cycleUtils"]
+autodoc_mock_imports = ["viconnexusapi", "ViconNexus", "moveck", "qtm", "companion"]
 
 # generate autosummary even if no references
 autosummary_generate = True

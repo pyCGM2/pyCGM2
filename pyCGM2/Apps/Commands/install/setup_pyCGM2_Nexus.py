@@ -8,14 +8,13 @@ import pyCGM2
 
 
 # PUBLIC env may not be defined by the user
-if os.getenv("PUBLIC") is not None:
-    user_folder = os.getenv("PUBLIC")
-else:
-    user_folder = "~/"
+user_folder = os.getenv("PUBLIC", os.path.expanduser("~"))
 
 NEXUS_PUBLIC_PATH = user_folder+"\\Documents\\Vicon\\Nexus2.x\\"
 NEXUS_PUBLIC_DOCUMENT_VST_PATH = NEXUS_PUBLIC_PATH + "ModelTemplates\\"
 NEXUS_PUBLIC_DOCUMENT_PIPELINE_PATH = NEXUS_PUBLIC_PATH+"Configurations\\Pipelines\\"
+
+NEXUS_PIPELINE_TEMPLATE_PATH = os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "vicon")
 
 def find_latest_nexus_sdk():
     """Find the SDK folder of the latest installed version of Vicon Nexus.
@@ -111,7 +110,8 @@ def main_install_pyCGM2_NexusFiles():
     target_dir = os.path.join(appdata_path, "pyCGM2")
     os.makedirs(target_dir, exist_ok=True)
 
-    nexus_pipeline_folder = os.environ.get("PUBLIC") + r"\Documents\Vicon\Nexus2.x\Configurations\Pipelines"
+    nexus_pipeline_folder = NEXUS_PUBLIC_DOCUMENT_PIPELINE_PATH
+    os.makedirs(nexus_pipeline_folder, exist_ok=True)
 
     filename = f"pyCGM2-{__version__}-py{pyversion}-{env_name}-NEXUS_activate.bat"
     script_path = os.path.join(target_dir, filename)
@@ -127,27 +127,21 @@ def main_install_pyCGM2_NexusFiles():
 
     path = get_install_path(pyCGM2)
 
-    template = path+"\\vicon\\pipeline template\\pyCGM2-CGM23-Pipeline.tpl"
     data = {
         "path": path,
         "commands_path": path+"\\pyCGM2\\Apps\\Commands\\rullThemAllCommands.py",
         "activate_path": script_path
     }
-    jinja2_template_string = open(template, 'rb').read()
-    template = Template(jinja2_template_string.decode("utf-8"))
-    template.stream(data=data).dump(nexus_pipeline_folder +"\\" + f"pyCGM2-{env_name}-CGM23.Pipeline")
 
-
-    template = path+"\\vicon\\pipeline template\\pyCGM2-FLOW -CGM23-Pipeline.tpl"
-    data = {
-        "path": path,
-        "commands_path": path+"\\pyCGM2\\Apps\\Commands\\rullThemAllCommands.py",
-        "activate_path": script_path
+    # templates are packaged with pyCGM2 (pyCGM2/Settings/vicon)
+    templates = {
+        "pyCGM2-CGM23-Pipeline.tpl": f"pyCGM2-{env_name}-CGM23.Pipeline",
+        "pyCGM2-FLOW -CGM23-Pipeline.tpl": f"pyCGM2-FLOW-{env_name}-CGM23.Pipeline",
     }
-    jinja2_template_string = open(template, 'rb').read()
-    template = Template(jinja2_template_string.decode("utf-8"))
-    template.stream(data=data).dump(nexus_pipeline_folder +"\\" + f"pyCGM2-FLOW-{env_name}-CGM23.Pipeline")
-
+    for templateFilename, pipelineFilename in templates.items():
+        with open(os.path.join(NEXUS_PIPELINE_TEMPLATE_PATH, templateFilename), encoding="utf-8") as f:
+            template = Template(f.read())
+        template.stream(data=data).dump(os.path.join(nexus_pipeline_folder, pipelineFilename))
 
 
     print(f"[pyCGM2] CGM23 vicon Pipeline generated : {nexus_pipeline_folder}")

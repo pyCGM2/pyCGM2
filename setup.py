@@ -7,7 +7,8 @@ import os
 # ----------------------------------------------------------------------
 # Vérification de la version Python
 pyversion = f"{sys.version_info.major}.{sys.version_info.minor}"
-if pyversion not in ["3.9", "3.10", "3.11"]:
+# 3.9 is not supported: some modules use the `X | None` annotation syntax
+if pyversion not in ["3.10", "3.11"]:
     raise Exception("pyCGM2 is not compatible with your Python version")
 
 if sys.maxsize < 2**32:
@@ -55,11 +56,10 @@ if __name__ == "__main__":
         include_package_data=True,
         zip_safe=False,
         license="CC-BY-SA-4.0",
-        python_requires=">=3.9,<3.12",
+        python_requires=">=3.10,<3.12",
         install_requires=reqs,
         classifiers=[
             "Programming Language :: Python",
-            "Programming Language :: Python :: 3.9",
             "Programming Language :: Python :: 3.10",
             "Programming Language :: Python :: 3.11",
             "Operating System :: Microsoft :: Windows",

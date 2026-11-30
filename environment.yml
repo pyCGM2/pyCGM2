@@ -2,20 +2,18 @@ name: pycgm310
 channels:
   - conda-forge
   - opensim-org
-  - defaults
 dependencies:
   - python=3.10
-  - numpy >=1.25,<1.26
+  - numpy=1.25
   - pip
   - btk
-  - opensim
+  - opensim=4.5.2
   - scipy
   - matplotlib-base
   - pandas
   - pytest
   - pytest-mpl
-  - scikit-learn
-  - seaborn
+  - scikit-learn  # optional: only Anomaly/experimental (Tests/test_anomalies.py)
   - beautifulsoup4
   - yamlordereddictloader
   - openpyxl

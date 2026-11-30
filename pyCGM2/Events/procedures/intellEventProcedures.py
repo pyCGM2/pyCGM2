@@ -14,7 +14,6 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import find_peaks
-from sklearn import preprocessing
 import threading
 
 try:
@@ -29,6 +28,15 @@ except ImportError as e:
 
 
 from pyCGM2.Events import eventProcedures
+
+
+def _minmaxScaleRows(data: np.ndarray, low: float, high: float) -> np.ndarray:
+    """Scale each row of `data` to [low, high] (same behaviour as
+    ``sklearn.preprocessing.minmax_scale(..., axis=1)``: constant rows map to `low`)."""
+    rowMin = np.min(data, axis=1, keepdims=True)
+    rowRange = np.max(data, axis=1, keepdims=True) - rowMin
+    rowRange[rowRange == 0.0] = 1.0
+    return low + (data - rowMin) * (high - low) / rowRange
 
 
 # --- abstract procedure
@@ -165,8 +173,8 @@ class IntellEventProcedure(eventProcedures.EventProcedure):
         fo_velo = np.gradient(fo_traj, axis=1)
 
         # standardize between 0.1 and 1.1 for the machine learning algorithm (zeros will be ignored!)
-        ic_velo = preprocessing.minmax_scale(ic_velo, feature_range=(0.1, 1.1), axis=1)
-        fo_velo = preprocessing.minmax_scale(fo_velo, feature_range=(0.1, 1.1), axis=1)
+        ic_velo = _minmaxScaleRows(ic_velo, 0.1, 1.1)
+        fo_velo = _minmaxScaleRows(fo_velo, 0.1, 1.1)
 
         #Down / up sampling?
         cam_frequency = acq.GetPointFrequency()

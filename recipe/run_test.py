@@ -11,6 +11,9 @@ expected = [
     os.path.join(pyCGM2.PYCGM2_APPDATA_PATH, "intellEventModels", "version0", "fo_intellevent.onnx"),
     os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "emg.settings"),
     os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "CGM2_3-pyCGM2.settings"),
+    # Nexus pipeline templates used by pyCGM2-generate_pyCGM2_Nexus
+    os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "vicon", "pyCGM2-CGM23-Pipeline.tpl"),
+    os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "vicon", "pyCGM2-FLOW -CGM23-Pipeline.tpl"),
 ]
 
 missing = [f for f in expected if not os.path.isfile(f)]

@@ -31,15 +31,14 @@ requirements:
 
   run:
     - python
-    - numpy >=1.25,<1.26  # [py == 310]
-    - numpy 1.23.*        # [py == 311]
+    # opensim-org builds 4.5.2 against numpy 1.25 for py310 and py311;
+    # btk (conda-forge) requires numpy <2, which rules out opensim 4.6 (numpy 2.x)
+    - numpy 1.25.*
     - btk
-    - opensim
+    - opensim 4.5.2
     - scipy
     - matplotlib-base
     - pandas
-    - scikit-learn
-    - seaborn
     - beautifulsoup4
     - lxml
     - pyyaml
@@ -66,7 +65,7 @@ about:
   doc_url: https://pycgm2.github.io/pyCGM2/
   summary: "The python Conventional Gait Model Library"
   license: CC-BY-SA-4.0
-  license_family: OTHER
+  license_family: CC
   license_file: licence
 
 extra:
