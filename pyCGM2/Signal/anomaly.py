@@ -22,7 +22,9 @@ def anomaly_rolling(values:np.ndarray, aprioriError:int=0, window:int=10, thresh
         values (np.ndarray): The array of values for anomaly detection.
         aprioriError (int, optional): An a priori error margin added and subtracted from each value. Defaults to 0.
         window (int, optional): The size of the rolling window to compute the descriptive statistic. Defaults to 10.
-        threshold (int, optional): The threshold for identifying anomalies, based on the standard deviation factor. Defaults to 3.
+        threshold (int, optional): Absolute threshold (signal unit, e.g. mm) on the difference to the rolling statistic.
+            A point is an anomaly if it differs from the rolling statistic by more than threshold, even after
+            shifting it by +/- aprioriError. Defaults to 3.
         method (str, optional): The method of computing the descriptive statistic ('median' or 'mean'). Defaults to "median".
         plot (bool, optional): If True, a plot of the values, rolling statistic, and anomalies is displayed. Defaults to False.
         label (str, optional): A label for the data, used in plotting. Defaults to "Unknown".

@@ -361,10 +361,10 @@ def isPhantom(acq:btk.btkAcquisition, label:str):
         label (str): Label of the point to check.
 
     Returns:
-        bool: True if the point is a phantom, False otherwise.
+        bool: True if the point is a phantom (all residuals equal to -1), False otherwise.
     """
     residuals = acq.GetPoint(label).GetResiduals()
-    return False if all(residuals == -1) else True
+    return bool(all(residuals == -1))
 
 
 def getValidFrames(acq:btk.btkAcquisition, markerLabels:List[str], frameBounds:Optional[Tuple[int,int]]=None):

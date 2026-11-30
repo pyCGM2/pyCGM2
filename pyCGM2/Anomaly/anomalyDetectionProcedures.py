@@ -85,15 +85,17 @@ class MarkerPresenceDetectionProcedure(AnomalyDetectionProcedure):
             except RuntimeError:
                 markersOut.append(marker)
             else:
-                # NB: btkTools.isPhantom returns True when the marker is NOT a phantom
-                if not btkTools.isPhantom(acq, marker):
+                if btkTools.isPhantom(acq, marker):
                     markersOut.append(marker)
                 else:
                     markersIn.append(marker)
 
-        if markersIn != [] and markersOut != []:
-            for markerOut in markersOut:
-                LOGGER.logger.info("[pyCGM2-Anomaly]  marker [%s] - not exist in the file [%s]" % (markerOut, filename))
+        if markersOut != []:
+            if markersIn == []:
+                LOGGER.logger.info("[pyCGM2-Anomaly]  none of the markers %s exists in the file [%s]" % (markersOut, filename))
+            else:
+                for markerOut in markersOut:
+                    LOGGER.logger.info("[pyCGM2-Anomaly]  marker [%s] - not exist in the file [%s]" % (markerOut, filename))
 
         out = {"In": markersIn, "Out": markersOut}
         self.anomaly["Output"] = out
@@ -104,14 +106,19 @@ class MarkerPresenceDetectionProcedure(AnomalyDetectionProcedure):
 class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):
     """Marker anomaly detection using rolling statistics.
 
-    This class implements a procedure for detecting anomalies in marker trajectories using rolling statistics.
+    Each coordinate (X, Y, Z) of a marker trajectory is compared to its rolling
+    median (or mean) with :func:`pyCGM2.Signal.anomaly.anomaly_rolling`.
+    A frame is an anomaly if at least one coordinate is flagged (union of the 3 axes).
+
+    The ``Output`` of the anomaly dictionary is ``{marker: [frames]}``, with frames
+    expressed in the acquisition frame numbering.
 
     Attributes:
         m_markers (List): List of marker labels.
         _plot (bool): Flag indicating whether to enable plotting.
         _aprioriError (float): A priori error on the marker trajectory.
         _window (int): Size of the rolling windows.
-        _treshold (int): Detector threshold associated with the standard deviation.
+        _threshold (float): Detector threshold.
         _method (str): Method to use for rolling statistics, either 'mean' or 'median'.
     """
 
@@ -122,7 +129,8 @@ class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):
         Args:
             markers (List): List of marker labels.
             plot (bool, optional): Flag indicating whether to enable plotting. Defaults to False.
-            **kwargs: Additional keyword arguments including aprioriError, window, treshold, and method.
+            **kwargs: aprioriError (default 3), window (default 10), threshold (default 3)
+                and method (default 'median'). The legacy spelling ``treshold`` is still accepted.
         """
 
         super(MarkerAnomalyDetectionRollingProcedure, self).__init__()
@@ -133,10 +141,10 @@ class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):
         self.m_markers = markers
         self._plot = plot
 
-        self._aprioriError = 3 if "aprioriError" not in kwargs else kwargs["aprioriError"]
-        self._window = 10 if "window" not in kwargs else kwargs["window"]
-        self._treshold = 3 if "treshold" not in kwargs else kwargs["treshold"]
-        self._method = "median" if "method" not in kwargs else kwargs["method"]
+        self._aprioriError = kwargs.get("aprioriError", 3)
+        self._window = kwargs.get("window", 10)
+        self._threshold = kwargs.get("threshold", kwargs.get("treshold", 3))
+        self._method = kwargs.get("method", "median")
 
     def run(self, acq:btk.btkAcquisition, filename:str, options:Dict):
         """Run the marker anomaly detection procedure.
@@ -144,7 +152,8 @@ class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):
         Args:
             acq (btk.btkAcquisition): A btk acquisition instance.
             filename (str): Filename of the data being processed.
-            options (Dict): Additional options passed from the filter.
+            options (Dict): Additional options passed from the filter. It can include
+                'frameRange' ([firstFrame, lastFrame]) to restrict the analysis.
         """
 
         errorState = False
@@ -158,73 +167,34 @@ class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):
             frameInit = options["frameRange"][0]-ff
             frameEnd = options["frameRange"][1]-ff+1
         else:
-            frameInit = ff-ff
+            frameInit = 0
             frameEnd = lf-ff+1
 
+        # index i of the analysed slice corresponds to the acquisition frame ff + frameInit + i
+        frameOffset = ff + frameInit
+
         for marker in self.m_markers:
-            pointValues = acq.GetPoint(marker).GetValues()[
-                                       frameInit:frameEnd, :]
+            pointValues = acq.GetPoint(marker).GetValues()[frameInit:frameEnd, :]
 
-            values = pointValues[:, 0]  # np.linalg.norm(pointValues,axis=1)
-            # values = derivation.firstOrderFiniteDifference(pointValues,100)[:,2]
+            anomalyFrames = set()
+            for axis in range(3):
+                indices = anomaly.anomaly_rolling(pointValues[:, axis],
+                                                  aprioriError=self._aprioriError,
+                                                  label=marker + " ["+filename+"]",
+                                                  window=self._window,
+                                                  threshold=self._threshold,
+                                                  method=self._method,
+                                                  plot=self._plot,
+                                                  referenceValues=None)
+                anomalyFrames.update(int(it) + frameOffset for it in indices)
 
-            # values = signal_processing.arrayLowPassFiltering(pointValues, 100)[:,2]q
+            anomalyFrames = sorted(anomalyFrames)
 
-            indices0 = anomaly.anomaly_rolling(values,
-                                               aprioriError=self._aprioriError,
-                                               label=marker
-                                               + " ["+filename+"]",
-                                               window=self._window,
-                                               threshold=self._treshold,
-                                               method=self._method,
-                                               plot=self._plot,
-                                               referenceValues=None)
-            indices_frameMatched0 = [it+ff for it in indices0]
-
-            values = pointValues[:, 1]  # np.linalg.norm(pointValues,axis=1)
-            # values = derivation.firstOrderFiniteDifference(pointValues,100)[:,2]
-
-            # values = signal_processing.arrayLowPassFiltering(pointValues, 100)[:,2]q
-
-            indices1 = anomaly.anomaly_rolling(values,
-                                               aprioriError=self._aprioriError,
-                                               label=marker
-                                               + " ["+filename+"]",
-                                               window=self._window,
-                                               threshold=self._treshold,
-                                               method=self._method,
-                                               plot=self._plot,
-                                               referenceValues=None)
-            indices_frameMatched1 = [it+ff for it in indices1]
-
-            values = pointValues[:, 2]  # np.linalg.norm(pointValues,axis=1)
-            # values = derivation.firstOrderFiniteDifference(pointValues,100)[:,2]
-
-            # values = signal_processing.arrayLowPassFiltering(pointValues, 100)[:,2]
-
-            indices2 = anomaly.anomaly_rolling(values,
-                                               aprioriError=self._aprioriError,
-                                               label=marker
-                                               + " ["+filename+"]",
-                                               window=self._window,
-                                               threshold=self._treshold,
-                                               method=self._method,
-                                               plot=self._plot,
-                                               referenceValues=None)
-            indices_frameMatched2 = [it+ff for it in indices2]
-
-            indices_frameMatchedAll = []
-            if indices_frameMatched0 != [] and indices_frameMatched1 != [] and indices_frameMatched2 != []:
-                allIndexes = indices_frameMatched1 + indices_frameMatched2
-
-                [indices_frameMatchedAll.append(
-                    x) for x in allIndexes if x not in indices_frameMatchedAll]
-
-            if indices_frameMatchedAll != []:
+            if anomalyFrames != []:
                 LOGGER.logger.warning("[pyCGM2-Anomaly]  marker %s [file : %s]- anomalies found at %s" % (
-                    marker, filename, indices_frameMatchedAll))
+                    marker, filename, anomalyFrames))
                 errorState = True
-            out[marker] = indices_frameMatchedAll
+            out[marker] = anomalyFrames
 
         self.anomaly["Output"] = out
         self.anomaly["ErrorState"] = errorState
@@ -258,109 +228,21 @@ class GaitEventAnomalyProcedure(AnomalyDetectionProcedure):
         events = acq.GetEvents()
         if events.GetItemNumber() != 0:
 
-            events_L = []
-            events_R = []
-            for ev in btk.Iterate(events):
+            contexts = [ev.GetContext() for ev in btk.Iterate(events)]
+            hasLeft = "Left" in contexts
+            hasRight = "Right" in contexts
 
-                if ev.GetContext() == "Left":
-                    events_L.append(ev)
-                if ev.GetContext() == "Right":
-                    events_R.append(ev)
+            if hasLeft and hasRight:
+                if self._checkSequence(events, ["Left", "Right"], filename, ""):
+                    errorState = True
 
-            if events_L != [] and events_R != []:
-                labels = [it.GetLabel() for it in btk.Iterate(
-                    events) if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in ["Left","Right"]]
-                frames = [it.GetFrame() for it in btk.Iterate(
-                    events) if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in ["Left","Right"]]
-                                
-                # sort
-                asso = sorted(zip(frames, labels))
-                frames_sorted, labels_sorted = zip(*asso)
-                frames_sorted = list(frames_sorted)
-                labels_sorted = list(labels_sorted)
-                
-                init = labels_sorted[0]
-                for i in range(1, len(labels_sorted)):
-                    label = labels_sorted[i]
-                    frame = frames_sorted[i]
-                    if label == init:
-                        LOGGER.logger.warning(
-                            "[pyCGM2-Anomaly] file (%s) - two consecutive (%s) detected at frame (%i)" % (filename, (label), frame))
-                        errorState = True
+            if hasLeft:
+                if self._checkSequence(events, ["Left"], filename, "Wrong Left Event - ", "left"):
+                    errorState = True
 
-                    init = label
-            
-
-            if events_L != []:
-
-                if len(events_L) > 1:
-                    labels = [it.GetLabel() for it in btk.Iterate(
-                        events) if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in ["Left"]]
-                    frames = [it.GetFrame() for it in btk.Iterate(
-                        events) if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in ["Left"]]
-                                    
-                    # sort
-                    asso = sorted(zip(frames, labels))
-                    frames_sorted, labels_sorted = zip(*asso)
-                    frames_sorted = list(frames_sorted)
-                    labels_sorted = list(labels_sorted)
-
-                    init = labels_sorted[0]
-                    for i in range(1, len(labels_sorted)):
-                        label = labels_sorted[i]
-                        frame = frames_sorted[i]
-                        if label == init:
-                            LOGGER.logger.warning(
-                                "[pyCGM2-Anomaly] file (%s) - Wrong Left Event - two consecutive (%s) detected at frame (%i)" % (filename, (label), frame))
-                            errorState = True
-
-                        init = label
-                else:
-                    LOGGER.logger.warning(
-                        "[pyCGM2-Anomaly] Only one left events")
-
-
-
-                # init = events_L[0].GetLabel()
-                # if len(events_L) > 1:
-                #     for i in range(1, len(events_L)):
-                #         label = events_L[i].GetLabel()
-
-                #         if label == init:
-                #             LOGGER.logger.warning("[pyCGM2-Anomaly] file (%s) - Wrong Left Event - two consecutive (%s) detected at frane (%i)" % (
-                #                 filename, (label), events_L[i].GetFrame()))
-                #             errorState = True
-                #         init = label
-                # else:
-                #     LOGGER.logger.warning(
-                #         "[pyCGM2-Anomaly] Only one left events")
-
-            if events_R != []:
-                if len(events_R) > 1:
-                    labels = [it.GetLabel() for it in btk.Iterate(
-                        events) if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in ["Right"]]
-                    frames = [it.GetFrame() for it in btk.Iterate(
-                        events) if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in ["Right"]]
-                                    
-                    # sort
-                    asso = sorted(zip(frames, labels))
-                    frames_sorted, labels_sorted = zip(*asso)
-                    frames_sorted = list(frames_sorted)
-                    labels_sorted = list(labels_sorted)
-
-                    init = labels_sorted[0]
-                    for i in range(1, len(labels_sorted)):
-                        label = labels_sorted[i]
-                        frame = frames_sorted[i]
-                        if label == init:
-                            LOGGER.logger.warning(
-                                "[pyCGM2-Anomaly] file (%s) - Wrong Right Event - two consecutive (%s) detected at frame (%i)" % (filename, (label), frame))
-                            errorState = True
-
-                        init = label
-                else:
-                    LOGGER.logger.warning(
-                        "[pyCGM2-Anomaly] Only one right events ")
+            if hasRight:
+                if self._checkSequence(events, ["Right"], filename, "Wrong Right Event - ", "right"):
+                    errorState = True
 
         else:
             LOGGER.logger.warning(
@@ -370,18 +252,57 @@ class GaitEventAnomalyProcedure(AnomalyDetectionProcedure):
         self.anomaly["ErrorState"] = errorState
         return errorState
 
+    @staticmethod
+    def _checkSequence(events, contexts: List[str], filename: str, prefix: str, side: Optional[str] = None) -> bool:
+        """Check that Foot Strike and Foot Off events alternate for the given contexts.
+
+        Returns:
+            bool: True if two consecutive identical events are found.
+        """
+        pairs = sorted((it.GetFrame(), it.GetLabel()) for it in btk.Iterate(events)
+                       if it.GetLabel() in ["Foot Strike", "Foot Off"] and it.GetContext() in contexts)
+
+        if len(pairs) < 2:
+            if side is not None:
+                LOGGER.logger.warning("[pyCGM2-Anomaly] Only one %s events" % (side))
+            return False
+
+        errorState = False
+        for (_, previous), (frame, label) in zip(pairs[:-1], pairs[1:]):
+            if label == previous:
+                LOGGER.logger.warning(
+                    "[pyCGM2-Anomaly] file (%s) - %stwo consecutive (%s) detected at frame (%i)" % (filename, prefix, label, frame))
+                errorState = True
+        return errorState
+
 
 class ForcePlateAnomalyProcedure(AnomalyDetectionProcedure):
     """Force plate anomaly detector.
 
     This class is designed to detect anomalies in force plate data, such as saturated signals.
 
+    The vertical force Fz is considered saturated when its maximum value is held over a
+    plateau of consecutive analog samples lasting at least ``minPlateauDuration``
+    (and at least ``MIN_PLATEAU_SAMPLES`` samples). Two equal samples at the peak are not a saturation.
+
+    Args:
+        minPlateauDuration (float, optional): Minimal duration (s) of the plateau at the maximum. Defaults to 0.005.
+
     Inherits from AnomalyDetectionProcedure.
     """
 
-    def __init__(self):
+    MIN_PLATEAU_SAMPLES = 3
+
+    def __init__(self, minPlateauDuration: float = 0.005):
         """Initializes the ForcePlateAnomalyProcedure class."""
         super(ForcePlateAnomalyProcedure, self).__init__()
+        self.m_minPlateauDuration = minPlateauDuration
+
+    @staticmethod
+    def _longestRun(indexes: np.ndarray) -> np.ndarray:
+        """Return the longest run of consecutive indexes."""
+        runs = np.split(indexes, np.where(np.diff(indexes) != 1)[0] + 1)
+        return max(runs, key=len)
 
     def run(self, acq:btk.btkAcquisition, filename:str, options:Dict):
 
@@ -397,6 +318,9 @@ class ForcePlateAnomalyProcedure(AnomalyDetectionProcedure):
                 If not provided, the analysis uses the full range of frames available in the acquisition data.
 
         Note: Other options may be included in the dictionary, but they are not currently used in this implementation.
+
+        The ``Output`` of the anomaly dictionary is ``{forcePlateNumber: [frames]}`` for the
+        saturated force plates, with frames expressed in the acquisition (point) frame numbering.
         """
 
         ff = acq.GetFirstFrame()
@@ -409,8 +333,14 @@ class ForcePlateAnomalyProcedure(AnomalyDetectionProcedure):
             frameInit = ff-ff
             frameEnd = lf-ff+1
 
+        # ground reaction forces are sampled at the analog rate
+        ratio = acq.GetNumberAnalogSamplePerFrame()
+
+        minPlateauSamples = max(self.MIN_PLATEAU_SAMPLES,
+                                int(round(self.m_minPlateauDuration * acq.GetAnalogFrequency())))
+
         errorState = False
-        indexes = []
+        saturatedFrames = {}
 
         # --- ground reaction force wrench ---
         pfe = btk.btkForcePlatformsExtractor()
@@ -423,20 +353,23 @@ class ForcePlateAnomalyProcedure(AnomalyDetectionProcedure):
 
         fp_counter = 1
         for fpIt in btk.Iterate(grwc):
-            force_Z = fpIt.GetForce().GetValues()[frameInit:frameEnd, 2]
+            force_Z = fpIt.GetForce().GetValues()[frameInit*ratio:frameEnd*ratio, 2]
 
-            max = np.max(force_Z)
-            if max != 0:
-                indexes = np.where(force_Z == max)
+            maxFz = np.max(force_Z)
+            if maxFz != 0:
+                plateau = self._longestRun(np.where(force_Z == maxFz)[0])
 
-                if indexes[0].shape[0] > 1:
+                if plateau.shape[0] >= minPlateauSamples:
                     LOGGER.logger.warning(
-                        "[pyCGM2-Anomaly] - check Force plate (%s) of file [%s] - signal Fz seems saturated" % (str(fp_counter), filename))
+                        "[pyCGM2-Anomaly] - check Force plate (%s) of file [%s] - signal Fz seems saturated (%i samples at %.1f N)" % (
+                            str(fp_counter), filename, plateau.shape[0], maxFz))
                     errorState = True
+                    # analog samples -> acquisition (point) frames
+                    saturatedFrames[fp_counter] = sorted(set(int(it)//ratio + ff + frameInit for it in plateau))
 
             fp_counter += 1
 
-        self.anomaly["Output"] = indexes
+        self.anomaly["Output"] = saturatedFrames
         self.anomaly["ErrorState"] = errorState
 
 
@@ -481,10 +414,10 @@ class AnthropoDataAnomalyProcedure(AnomalyDetectionProcedure):
             LOGGER.logger.warning("[pyCGM2-Anomaly] Bodymass < 15 kg ")
             errorState = True
         if self.mp["RightLegLength"] < 400:
-            LOGGER.logger.warning("[pyCGM2-Anomaly] Right Leg Lenth < 400 mm")
+            LOGGER.logger.warning("[pyCGM2-Anomaly] Right Leg Length < 400 mm")
             errorState = True
         if self.mp["LeftLegLength"] < 400:
-            LOGGER.logger.warning("[pyCGM2-Anomaly] Left Leg Lenth < 400 mm")
+            LOGGER.logger.warning("[pyCGM2-Anomaly] Left Leg Length < 400 mm")
             errorState = True
         if self.mp["RightKneeWidth"] < self.mp["RightAnkleWidth"]:
             LOGGER.logger.error(
@@ -492,7 +425,7 @@ class AnthropoDataAnomalyProcedure(AnomalyDetectionProcedure):
             errorState = True
         if self.mp["LeftKneeWidth"] < self.mp["LeftAnkleWidth"]:
             LOGGER.logger.error(
-                "[pyCGM2-Anomaly] Right ankle width > knee width ")
+                "[pyCGM2-Anomaly] Left ankle width > knee width ")
             errorState = True
         if self.mp["RightKneeWidth"] > self.mp["RightLegLength"]:
             LOGGER.logger.error(
