@@ -1,6 +1,6 @@
 include README.md
 include licence
 recursive-include pyCGM2/Settings *
-recursive-include Data/normativeData *
-recursive-include Data/intellEventModels *
+recursive-include pyCGM2/Data/normativeData *
+recursive-include pyCGM2/Data/intellEventModels *
 global-exclude *.py[cod]

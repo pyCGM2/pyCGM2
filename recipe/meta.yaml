@@ -13,10 +13,8 @@ build:
   number: 0
   skip: true  # [not win]
   script:
+    # data (pyCGM2/Data) and settings (pyCGM2/Settings) are package data, see MANIFEST.in
     - {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
-    # pyCGM2 looks for its data in <site-packages>/Data (see MAIN_PYCGM2_PATH in pyCGM2/__init__.py)
-    - xcopy /E /I /Y "%SRC_DIR%\Data\normativeData" "%SP_DIR%\Data\normativeData"
-    - xcopy /E /I /Y "%SRC_DIR%\Data\intellEventModels" "%SP_DIR%\Data\intellEventModels"
   entry_points:
     - pyCGM2 = pyCGM2.Apps.Commands.rullThemAllCommands:main
     - pyCGM2-setup_NexusPackages = pyCGM2.Apps.Commands.install.setup_pyCGM2_Nexus:main_installViconPackages

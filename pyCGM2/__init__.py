@@ -43,7 +43,8 @@ try:
 except:
     LOGGER.logger.error ("EMG_CHANNELS is empty ")
 
-PYCGM2_APPDATA_PATH = MAIN_PYCGM2_PATH +"Data\\" 
+# embedded data (normative datasets, intellEvent models), shipped inside the package
+PYCGM2_APPDATA_PATH = MAIN_PYCGM2_PATH +"pyCGM2\\Data\\"
 
 # #  [Optional]programData
 # if (os.getenv("PROGRAMDATA") is not None) and \
@@ -59,7 +60,7 @@ PYCGM2_APPDATA_PATH = MAIN_PYCGM2_PATH +"Data\\"
 MAIN_PYCGM2_APPS_PATH = MAIN_PYCGM2_PATH+"Apps\\"
 
 # [Optional] path to embbbed Normative data base.
-NORMATIVE_DATABASE_PATH = MAIN_PYCGM2_PATH +"Data\\normativeData\\"  # By default, use pyCGM2-embedded normative data ( Schartz - Pinzone )
+NORMATIVE_DATABASE_PATH = PYCGM2_APPDATA_PATH +"normativeData\\" # By default, use pyCGM2-embedded normative data ( Schartz - Pinzone )
 
 # [Optional] main folder containing osim model
 OPENSIM_PREBUILD_MODEL_PATH = PYCGM2_SETTINGS_FOLDER + "opensim\\"
@@ -77,7 +78,7 @@ NEXUS_PYCGM2_TOOLS_PATH = MAIN_PYCGM2_PATH + "pyCGM2\\Nexus\\"
 # [optional] moveck path (défini dans le fichier .env)
 MOVECKPATH = os.getenv("MOVECK_API_FOLDER")
 if MOVECKPATH is None:
-    LOGGER.logger.error("No moveck path defined in .env file, moveck related implementation will not work.")
+    LOGGER.logger.warning("No moveck path defined in .env file, moveck related implementation will not work.")
 else:
     sys.path.append(MOVECKPATH)
     MOVECK_PIPE_EXE = os.getenv("PIPE_EXE")
