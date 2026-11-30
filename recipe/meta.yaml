@@ -24,7 +24,7 @@ requirements:
   host:
     - python
     - pip
-    - setuptools
+    - setuptools >=77  # pyproject.toml: SPDX license string
     - wheel
 
   run:

@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyCGM2"
+dynamic = ["version"]
+description = "A Python implementation of the Conventional Gait Models (CGM) and methods for processing motion capture gait data"
+readme = "README.md"
+authors = [{ name = "Fabien Leboeuf", email = "fabien.leboeuf@gmail.com" }]
+license = "CC-BY-SA-4.0"
+license-files = ["licence"]
+# 3.9 is not supported: some modules use the `X | None` annotation syntax
+requires-python = ">=3.10,<3.12"
+keywords = ["python", "CGM", "Vicon", "PluginGait", "Gait", "biomechanics"]
+classifiers = [
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Operating System :: Microsoft :: Windows",
+    "Natural Language :: English",
+]
+# Dependencies are managed by conda only (recipe/meta.yaml, environment.yml):
+# btk and opensim are not installable from PyPI, and pip-installed numpy would
+# break their numpy 1.25 binaries. Install in development with
+#   pip install -e . --no-deps
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/pyCGM2/pyCGM2"
+Documentation = "https://pycgm2.github.io/pyCGM2/"
+
+[project.scripts]
+pyCGM2 = "pyCGM2.Apps.Commands.rullThemAllCommands:main"
+pyCGM2-setup_NexusPackages = "pyCGM2.Apps.Commands.install.setup_pyCGM2_Nexus:main_installViconPackages"
+pyCGM2-generate_pyCGM2_Nexus = "pyCGM2.Apps.Commands.install.setup_pyCGM2_Nexus:main_install_pyCGM2_NexusFiles"
+
+[tool.setuptools]
+zip-safe = false
+# package data (pyCGM2/Settings, pyCGM2/Data) is listed in MANIFEST.in
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = { attr = "pyCGM2.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["pyCGM2", "pyCGM2.*"]
+# local, untracked OpenSim build (several hundred MB), never packaged
+exclude = ["pyCGM2.External.opensim*"]
