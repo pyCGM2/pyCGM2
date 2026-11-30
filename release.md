@@ -1,4 +1,109 @@
 # pyCGM2 — Release Note  
+**Version:** 5.0 (Release Candidate 1)  
+**Date:** November 2026  
+
+---
+
+## Overview
+
+pyCGM2 5.0 is distributed as a **conda package** (`pycgm2`, Windows 64-bit) built from the
+`opensim-org` and `conda-forge` channels. This release reorganizes the packaging (data and
+Nexus templates shipped inside the package, `pyproject.toml`), simplifies the anomaly
+checks of the CGM pipelines, and continues the development of the `mek`, `flow` and `pipe`
+modules.
+
+---
+
+## ⚠️ BREAKING CHANGES
+
+- **Python 3.10 and 3.11 only**  
+  Python 3.9 is no longer supported (the code uses the `X | None` annotation syntax).
+- **`pyCGM2.Inspect` removed, `Inspector` merged into `Anomaly`**  
+  The CGM pipelines now rely on single anomaly checks (`pyCGM2.Anomaly.anomalyChecks`).
+  The experimental anomaly correction module (`Anomaly/experimental`) was removed, and
+  scikit-learn is no longer a dependency.
+- **Embedded data moved into the package**  
+  Normative datasets and intellEvent models now live in `pyCGM2/Data`
+  (`pyCGM2.PYCGM2_APPDATA_PATH`, `pyCGM2.NORMATIVE_DATABASE_PATH`). Code using these
+  constants is unaffected; hard-coded paths to the former root `Data` folder must be updated.
+- **Graphical user interfaces moved out of pyCGM2**  
+  The UI (PySide) and the database/eclipse connectors moved to the Companion application.
+
+---
+
+## 📦 INSTALLATION & PACKAGING
+
+- **Conda package**  
+  `conda install -c opensim-org -c conda-forge pycgm2`, then, on a computer with Vicon Nexus:
+  `pyCGM2-setup_NexusPackages` and `pyCGM2-generate_pyCGM2_Nexus`.
+- **`pyproject.toml` replaces `setup.py`**  
+  Dependencies are managed by conda only (`recipe/meta.yaml`, `environment.yml`).
+  For development: `pip install -e . --no-deps`.
+- **Pinned scientific stack**  
+  numpy 1.25 and opensim 4.5.2 (btk requires numpy < 2); CPU build of onnxruntime.
+- **Nexus pipeline templates shipped with the package**  
+  `pyCGM2-generate_pyCGM2_Nexus` now works from a conda installation.
+- **`.env` configuration file**  
+  Optional paths (moveck, flow gait-lab folder, test data) are read from `pyCGM2/.env`.
+  A missing moveck path is reported as a warning.
+
+---
+
+## 🔧 NEW FEATURES
+
+- **Word report**  
+  Report generation into Word documents (`docxtpl`), integrated with the flow pipeline.
+- **New `mek` modules**  
+  `mekStore` and `mekQuery` to explore h5 storages; updated and tested `mekPlot`.
+- **Moveck `pipe` interaction**  
+  `PipeSessionMultipleFileProcedure`, multiple pipeline folders, `PIPE_EXE` constant.
+- **IMU readers**  
+  Dedicated readers for Kinvent and Vicon Blue Trident sensors (replace the csv procedure).
+- **Cycles and EMG helpers**  
+  `build_cycles_fromEvents` and `getNormalGaitEmgActivities`.
+- **New Nexus commands**  
+  `NEXUS Settings Remote` (import pyCGM2 settings into the data folder) and remote EMG settings.
+
+---
+
+## ✅ IMPROVEMENTS
+
+- Nexus acquisition builder imports only the analog channels each app needs.
+- Improved push of parameters to Nexus.
+- Event context is now included in the analysis parameter name.
+- `smartGetEvents` can return times instead of frames (`format` argument).
+- Comparison plots can use eclipse marked nodes from different folders.
+- Spatio-temporal normative data cleaned up; new normative data helper.
+- `cumulative_simpson` replaces `cumulative_trapezoid`.
+
+---
+
+## Work In progress
+
+- **`flow` module**: Init and Push commands, Nexus/eclipse interface.
+- **`mek` module**: data structuring, normalization, scores and plots.
+
+---
+
+## 🐞 FIXES
+
+- Anomaly detection: marker frames, axes union, force plates and events.
+- CGM2.2 musculoskeletal processing works with a one-frame static file.
+- Wrong step length; new double-stance parameters.
+- Eclipse marked node retriever.
+- Exception raised for intermediate events.
+
+---
+
+## 💬 Feedback and Issues
+
+Please report bugs or suggest improvements via the [GitHub issue tracker](https://github.com/pyCGM2/pyCGM2/issues).  
+You can also contact: **fabien.leboeuf@gmail.com**
+
+---
+---
+
+# pyCGM2 — Release Note  
 **Version:** 4.4 (Release Candidate 1)  
 **Date:** July 2025  
 

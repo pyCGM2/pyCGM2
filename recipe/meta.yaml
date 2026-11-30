@@ -5,9 +5,11 @@ package:
   version: {{ version }}
 
 source:
-  # build from the committed state of the repository (untracked files such as
-  # pyCGM2/.env, users/ or Sandbox/ are not packaged)
+  # build from the release tag of the repository (untracked files such as
+  # pyCGM2/.env, users/ or Sandbox/ are not packaged).
+  # Release convention: tag "v<__version__>", e.g. __version__ = "5.0rc1" -> tag v5.0rc1
   git_url: ..
+  git_rev: v{{ version }}
 
 build:
   number: 0
@@ -43,7 +45,7 @@ requirements:
     - yamlordereddictloader
     - openpyxl
     - jinja2
-    - onnxruntime
+    - onnxruntime * *cpu*  # CPU build: avoid pulling CUDA on machines with an NVIDIA GPU
     - python-dotenv
     - python-docx
     - docxtpl

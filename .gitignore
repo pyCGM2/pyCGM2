@@ -64,6 +64,8 @@ instance/
 
 # Sphinx documentation
 docs/_build/
+# autosummary pages, regenerated at each sphinx-build (autosummary_generate = True)
+docs/source/**/generated/
 
 # PyBuilder
 target/

@@ -22,7 +22,7 @@ dependencies:
   - sphinx-argparse
   - sphinxcontrib-mermaid
   - pydata-sphinx-theme
-  - onnxruntime
+  - onnxruntime=*=*cpu*  # CPU build: avoid pulling CUDA on machines with an NVIDIA GPU
   - jinja2
   - python-dotenv
   - pyyaml

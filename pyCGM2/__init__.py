@@ -14,7 +14,7 @@ import yaml
 import yamlordereddictloader
 from dotenv import load_dotenv
 
-__version__= "4.4rc2"
+__version__= "5.0rc1"
 
 
 LOGGER = log.pyCGM2_Logger(__name__)

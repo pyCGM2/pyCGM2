@@ -3,7 +3,11 @@ name: Deploy Documentation
 on:
   push:
     branches:
-      - Master  
+      - Master
+
+# actions-gh-pages pushes the built site to the gh-pages branch
+permissions:
+  contents: write
 
 jobs:
   build-docs:
@@ -11,16 +15,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Miniconda
-        uses: conda-incubator/setup-miniconda@v2
+        uses: conda-incubator/setup-miniconda@v3
         with:
           auto-update-conda: true
           python-version: "3.10"
           activate-environment: pycgm310
           environment-file: environment.yml
-          auto-activate-base: false
+          # same channels as environment.yml, without Anaconda's defaults channel
+          channels: conda-forge,opensim-org
+          conda-remove-defaults: "true"
 
       - name: Build documentation
         shell: cmd
@@ -28,7 +34,7 @@ jobs:
           conda run -n pycgm310 sphinx-build -b html docs/source docs/_build/html
 
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./docs/_build/html
