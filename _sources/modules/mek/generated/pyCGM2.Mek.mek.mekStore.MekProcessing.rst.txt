@@ -1,0 +1,41 @@
+﻿MekProcessing
+=============
+
+.. currentmodule:: pyCGM2.Mek.mek.mekStore
+
+.. autoclass:: MekProcessing
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MekProcessing.__init__
+      ~MekProcessing.diff_parameters
+      ~MekProcessing.has
+      ~MekProcessing.jobs
+      ~MekProcessing.query
+      ~MekProcessing.read
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~MekProcessing.date
+      ~MekProcessing.last_job
+      ~MekProcessing.ok
+      ~MekProcessing.parameters
+      ~MekProcessing.path
+      ~MekProcessing.pipeline_name
+      ~MekProcessing.pipeline_version
+      ~MekProcessing.store
+   
+   

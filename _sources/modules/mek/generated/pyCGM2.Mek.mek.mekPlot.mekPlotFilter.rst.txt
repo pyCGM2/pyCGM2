@@ -1,0 +1,25 @@
+﻿mekPlotFilter
+=============
+
+.. currentmodule:: pyCGM2.Mek.mek.mekPlot
+
+.. autoclass:: mekPlotFilter
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~mekPlotFilter.__init__
+      ~mekPlotFilter.run
+      ~mekPlotFilter.setProcedure
+   
+   
+
+   
+   
+   

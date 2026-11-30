@@ -1,0 +1,25 @@
+﻿AbstractMekPlotProcedure
+========================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekPlot
+
+.. autoclass:: AbstractMekPlotProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~AbstractMekPlotProcedure.__init__
+      ~AbstractMekPlotProcedure.filterEventContext
+      ~AbstractMekPlotProcedure.plot
+   
+   
+
+   
+   
+   

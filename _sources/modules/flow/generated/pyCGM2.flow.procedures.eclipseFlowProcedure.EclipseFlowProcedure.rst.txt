@@ -1,0 +1,24 @@
+﻿EclipseFlowProcedure
+====================
+
+.. currentmodule:: pyCGM2.flow.procedures.eclipseFlowProcedure
+
+.. autoclass:: EclipseFlowProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~EclipseFlowProcedure.__init__
+      ~EclipseFlowProcedure.run
+   
+   
+
+   
+   
+   

@@ -1,0 +1,7 @@
+﻿createSingleSegment
+============================================================
+
+.. currentmodule:: pyCGM2.Lib.modelling
+
+.. autofunction:: createSingleSegment
+

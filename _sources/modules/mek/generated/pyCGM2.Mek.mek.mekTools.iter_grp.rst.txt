@@ -1,0 +1,7 @@
+﻿iter_grp
+====================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekTools
+
+.. autofunction:: iter_grp
+

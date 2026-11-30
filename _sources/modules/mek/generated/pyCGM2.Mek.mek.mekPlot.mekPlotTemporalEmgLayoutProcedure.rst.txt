@@ -1,0 +1,26 @@
+﻿mekPlotTemporalEmgLayoutProcedure
+=================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekPlot
+
+.. autoclass:: mekPlotTemporalEmgLayoutProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~mekPlotTemporalEmgLayoutProcedure.__init__
+      ~mekPlotTemporalEmgLayoutProcedure.filterEventContext
+      ~mekPlotTemporalEmgLayoutProcedure.plot
+      ~mekPlotTemporalEmgLayoutProcedure.setData
+   
+   
+
+   
+   
+   

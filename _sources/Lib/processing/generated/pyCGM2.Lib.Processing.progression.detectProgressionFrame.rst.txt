@@ -1,0 +1,7 @@
+﻿detectProgressionFrame
+============================================================================
+
+.. currentmodule:: pyCGM2.Lib.Processing.progression
+
+.. autofunction:: detectProgressionFrame
+

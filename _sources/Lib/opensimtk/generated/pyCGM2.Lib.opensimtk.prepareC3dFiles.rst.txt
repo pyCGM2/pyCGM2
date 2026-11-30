@@ -1,0 +1,7 @@
+﻿prepareC3dFiles
+========================================================
+
+.. currentmodule:: pyCGM2.Lib.opensimtk
+
+.. autofunction:: prepareC3dFiles
+

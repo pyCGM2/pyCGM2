@@ -1,0 +1,7 @@
+﻿compute_spatio_temporal_parametersOperation
+============================================================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekOperations
+
+.. autofunction:: compute_spatio_temporal_parametersOperation
+

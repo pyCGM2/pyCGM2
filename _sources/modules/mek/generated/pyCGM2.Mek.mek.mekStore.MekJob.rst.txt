@@ -1,0 +1,35 @@
+﻿MekJob
+======
+
+.. currentmodule:: pyCGM2.Mek.mek.mekStore
+
+.. autoclass:: MekJob
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MekJob.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~MekJob.environment_hashes
+      ~MekJob.id
+      ~MekJob.ok
+      ~MekJob.status_code
+      ~MekJob.status_messages
+      ~MekJob.trial_hash
+      ~MekJob.trial_name
+   
+   

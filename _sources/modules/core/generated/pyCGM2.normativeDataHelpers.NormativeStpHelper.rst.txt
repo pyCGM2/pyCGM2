@@ -1,0 +1,25 @@
+﻿NormativeStpHelper
+==================
+
+.. currentmodule:: pyCGM2.normativeDataHelpers
+
+.. autoclass:: NormativeStpHelper
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~NormativeStpHelper.__init__
+      ~NormativeStpHelper.getCollumns
+      ~NormativeStpHelper.getMinMax
+   
+   
+
+   
+   
+   

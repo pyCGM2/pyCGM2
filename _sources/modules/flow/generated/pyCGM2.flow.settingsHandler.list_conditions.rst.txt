@@ -1,0 +1,7 @@
+﻿list_conditions
+===============================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: list_conditions
+

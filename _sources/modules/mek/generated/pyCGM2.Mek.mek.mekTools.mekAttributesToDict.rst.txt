@@ -1,0 +1,7 @@
+﻿mekAttributesToDict
+===============================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekTools
+
+.. autofunction:: mekAttributesToDict
+

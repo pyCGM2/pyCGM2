@@ -1,0 +1,7 @@
+﻿scanViconTemplatePipeline
+=====================================================================
+
+.. currentmodule:: pyCGM2.generatePipeline
+
+.. autofunction:: scanViconTemplatePipeline
+

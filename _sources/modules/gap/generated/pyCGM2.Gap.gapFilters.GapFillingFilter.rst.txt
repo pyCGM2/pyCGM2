@@ -1,0 +1,26 @@
+﻿GapFillingFilter
+================
+
+.. currentmodule:: pyCGM2.Gap.gapFilters
+
+.. autoclass:: GapFillingFilter
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~GapFillingFilter.__init__
+      ~GapFillingFilter.fill
+      ~GapFillingFilter.getFilledAcq
+      ~GapFillingFilter.getFilledMarkers
+   
+   
+
+   
+   
+   

@@ -1,0 +1,7 @@
+﻿timetrackerLog
+============================================================
+
+.. currentmodule:: pyCGM2.decorators.tracker
+
+.. autofunction:: timetrackerLog
+

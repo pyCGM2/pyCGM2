@@ -1,0 +1,7 @@
+﻿iter_sets
+=====================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekTools
+
+.. autofunction:: iter_sets
+

@@ -1,0 +1,7 @@
+﻿run_pipe
+=================================================
+
+.. currentmodule:: pyCGM2.Mek.pipe.pipe
+
+.. autofunction:: run_pipe
+

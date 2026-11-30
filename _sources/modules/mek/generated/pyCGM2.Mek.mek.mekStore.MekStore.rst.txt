@@ -1,0 +1,33 @@
+﻿MekStore
+========
+
+.. currentmodule:: pyCGM2.Mek.mek.mekStore
+
+.. autoclass:: MekStore
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MekStore.__init__
+      ~MekStore.environments
+      ~MekStore.open
+      ~MekStore.processings
+      ~MekStore.query
+      ~MekStore.runs
+      ~MekStore.summary
+      ~MekStore.trial
+      ~MekStore.trial_by_hash
+      ~MekStore.trial_names
+      ~MekStore.trials
+   
+   
+
+   
+   
+   

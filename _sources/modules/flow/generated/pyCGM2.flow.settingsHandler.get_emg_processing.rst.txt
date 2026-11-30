@@ -1,0 +1,7 @@
+﻿get_emg_processing
+==================================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: get_emg_processing
+

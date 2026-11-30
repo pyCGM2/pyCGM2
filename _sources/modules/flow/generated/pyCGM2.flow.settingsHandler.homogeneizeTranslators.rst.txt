@@ -1,0 +1,7 @@
+﻿homogeneizeTranslators
+======================================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: homogeneizeTranslators
+

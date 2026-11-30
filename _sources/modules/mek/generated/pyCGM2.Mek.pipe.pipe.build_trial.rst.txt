@@ -1,0 +1,7 @@
+﻿build_trial
+====================================================
+
+.. currentmodule:: pyCGM2.Mek.pipe.pipe
+
+.. autofunction:: build_trial
+

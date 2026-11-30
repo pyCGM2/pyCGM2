@@ -1,0 +1,45 @@
+﻿MekQuery
+========
+
+.. currentmodule:: pyCGM2.Mek.mek.mekQuery
+
+.. autoclass:: MekQuery
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MekQuery.__init__
+      ~MekQuery.attributes
+      ~MekQuery.count
+      ~MekQuery.depth
+      ~MekQuery.exclude
+      ~MekQuery.first
+      ~MekQuery.group_by
+      ~MekQuery.groups
+      ~MekQuery.has_attr
+      ~MekQuery.match
+      ~MekQuery.named
+      ~MekQuery.nodes
+      ~MekQuery.one
+      ~MekQuery.paths
+      ~MekQuery.read
+      ~MekQuery.regex
+      ~MekQuery.sets
+      ~MekQuery.to_dataframe
+      ~MekQuery.tree
+      ~MekQuery.under
+      ~MekQuery.where
+      ~MekQuery.where_attr
+      ~MekQuery.with_shape
+   
+   
+
+   
+   
+   

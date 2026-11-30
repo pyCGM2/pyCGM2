@@ -1,0 +1,7 @@
+﻿emg_ordered_dict_to_list
+========================================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: emg_ordered_dict_to_list
+

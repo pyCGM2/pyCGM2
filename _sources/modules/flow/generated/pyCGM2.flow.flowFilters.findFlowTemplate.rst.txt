@@ -1,0 +1,7 @@
+﻿findFlowTemplate
+============================================================
+
+.. currentmodule:: pyCGM2.flow.flowFilters
+
+.. autofunction:: findFlowTemplate
+

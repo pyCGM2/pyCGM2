@@ -1,0 +1,35 @@
+﻿GaitCycle
+=========
+
+.. currentmodule:: pyCGM2.Cycles.cycleFilter
+
+.. autoclass:: GaitCycle
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~GaitCycle.__init__
+      ~GaitCycle.addDiscreteData
+      ~GaitCycle.getAnalogTimeSequenceData
+      ~GaitCycle.getEvents
+      ~GaitCycle.getPointTimeSequenceData
+      ~GaitCycle.getSpatioTemporalParameter
+      ~GaitCycle.setEnableFlag
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~GaitCycle.STP_LABELS
+   
+   

@@ -1,0 +1,25 @@
+﻿FlowEdittingFilter
+==================
+
+.. currentmodule:: pyCGM2.flow.flowFilters
+
+.. autoclass:: FlowEdittingFilter
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~FlowEdittingFilter.__init__
+      ~FlowEdittingFilter.run
+      ~FlowEdittingFilter.setTemplate
+   
+   
+
+   
+   
+   

@@ -1,0 +1,7 @@
+﻿computeSpatioTemporalParameters
+====================================================================================
+
+.. currentmodule:: pyCGM2.Lib.Processing.spatioTemp
+
+.. autofunction:: computeSpatioTemporalParameters
+

@@ -1,0 +1,7 @@
+﻿checkDynamicAnomalies
+======================================================================
+
+.. currentmodule:: pyCGM2.Anomaly.anomalyChecks
+
+.. autofunction:: checkDynamicAnomalies
+

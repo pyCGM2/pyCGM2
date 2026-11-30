@@ -1,0 +1,24 @@
+﻿Burke2016KalmanGapFillingProcedure
+==================================
+
+.. currentmodule:: pyCGM2.Gap.gapFillingProcedures
+
+.. autoclass:: Burke2016KalmanGapFillingProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~Burke2016KalmanGapFillingProcedure.__init__
+      ~Burke2016KalmanGapFillingProcedure.fill
+   
+   
+
+   
+   
+   

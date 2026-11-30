@@ -1,0 +1,7 @@
+﻿get_condition
+=============================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: get_condition
+

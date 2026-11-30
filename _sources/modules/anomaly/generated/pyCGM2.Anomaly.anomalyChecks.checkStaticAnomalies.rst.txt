@@ -1,0 +1,7 @@
+﻿checkStaticAnomalies
+=====================================================================
+
+.. currentmodule:: pyCGM2.Anomaly.anomalyChecks
+
+.. autofunction:: checkStaticAnomalies
+

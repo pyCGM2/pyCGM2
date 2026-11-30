@@ -1,0 +1,24 @@
+﻿AbstractFeatureProcedure
+========================
+
+.. currentmodule:: pyCGM2.feature.featureProcedure
+
+.. autoclass:: AbstractFeatureProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~AbstractFeatureProcedure.__init__
+      ~AbstractFeatureProcedure.run
+   
+   
+
+   
+   
+   

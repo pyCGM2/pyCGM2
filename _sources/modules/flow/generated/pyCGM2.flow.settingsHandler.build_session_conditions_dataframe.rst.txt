@@ -1,0 +1,7 @@
+﻿build_session_conditions_dataframe
+==================================================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: build_session_conditions_dataframe
+

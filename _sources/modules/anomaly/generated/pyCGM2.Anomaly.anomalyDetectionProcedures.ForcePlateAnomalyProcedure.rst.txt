@@ -22,4 +22,10 @@
 
    
    
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~ForcePlateAnomalyProcedure.MIN_PLATEAU_SAMPLES
+   
    

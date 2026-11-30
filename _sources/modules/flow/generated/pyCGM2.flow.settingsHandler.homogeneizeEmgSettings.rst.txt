@@ -1,0 +1,7 @@
+﻿homogeneizeEmgSettings
+======================================================================
+
+.. currentmodule:: pyCGM2.flow.settingsHandler
+
+.. autofunction:: homogeneizeEmgSettings
+

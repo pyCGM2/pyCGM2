@@ -1,0 +1,26 @@
+﻿pyCGM2\_Logger
+==============
+
+.. currentmodule:: pyCGM2.log
+
+.. autoclass:: pyCGM2_Logger
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~pyCGM2_Logger.__init__
+      ~pyCGM2_Logger.getLogger
+      ~pyCGM2_Logger.setLevel
+      ~pyCGM2_Logger.set_file_handler
+   
+   
+
+   
+   
+   

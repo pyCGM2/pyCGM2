@@ -1,0 +1,26 @@
+﻿mekPlotNormalizedEmgLayoutProcedure
+===================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekPlot
+
+.. autoclass:: mekPlotNormalizedEmgLayoutProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~mekPlotNormalizedEmgLayoutProcedure.__init__
+      ~mekPlotNormalizedEmgLayoutProcedure.filterEventContext
+      ~mekPlotNormalizedEmgLayoutProcedure.plot
+      ~mekPlotNormalizedEmgLayoutProcedure.setData
+   
+   
+
+   
+   
+   

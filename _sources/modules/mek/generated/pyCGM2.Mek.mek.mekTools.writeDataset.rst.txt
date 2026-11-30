@@ -1,0 +1,7 @@
+﻿writeDataset
+========================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekTools
+
+.. autofunction:: writeDataset
+

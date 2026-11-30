@@ -1,0 +1,7 @@
+﻿normalize
+=========================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekNormalize
+
+.. autofunction:: normalize
+

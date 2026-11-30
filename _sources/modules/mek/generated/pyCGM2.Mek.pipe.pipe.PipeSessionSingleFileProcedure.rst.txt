@@ -1,0 +1,24 @@
+﻿PipeSessionSingleFileProcedure
+==============================
+
+.. currentmodule:: pyCGM2.Mek.pipe.pipe
+
+.. autoclass:: PipeSessionSingleFileProcedure
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PipeSessionSingleFileProcedure.__init__
+      ~PipeSessionSingleFileProcedure.run
+   
+   
+
+   
+   
+   

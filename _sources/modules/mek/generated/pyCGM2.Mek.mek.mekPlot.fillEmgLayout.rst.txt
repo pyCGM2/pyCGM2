@@ -1,0 +1,7 @@
+﻿fillEmgLayout
+========================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekPlot
+
+.. autofunction:: fillEmgLayout
+

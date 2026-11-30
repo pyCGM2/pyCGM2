@@ -1,0 +1,41 @@
+﻿MekNode
+=======
+
+.. currentmodule:: pyCGM2.Mek.mek.mekQuery
+
+.. autoclass:: MekNode
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MekNode.__init__
+      ~MekNode.attribute
+      ~MekNode.has_attribute
+      ~MekNode.read
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~MekNode.path
+      ~MekNode.name
+      ~MekNode.obj
+      ~MekNode.kind
+      ~MekNode.depth
+      ~MekNode.attributes
+      ~MekNode.is_group
+      ~MekNode.is_set
+      ~MekNode.parent_path
+      ~MekNode.shape
+   
+   

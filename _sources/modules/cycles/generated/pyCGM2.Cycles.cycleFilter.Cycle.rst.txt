@@ -1,0 +1,28 @@
+﻿Cycle
+=====
+
+.. currentmodule:: pyCGM2.Cycles.cycleFilter
+
+.. autoclass:: Cycle
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~Cycle.__init__
+      ~Cycle.addDiscreteData
+      ~Cycle.getAnalogTimeSequenceData
+      ~Cycle.getEvents
+      ~Cycle.getPointTimeSequenceData
+      ~Cycle.setEnableFlag
+   
+   
+
+   
+   
+   

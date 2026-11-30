@@ -1,0 +1,7 @@
+﻿build_cycles_fromEvents
+=========================================================
+
+.. currentmodule:: pyCGM2.Cycles
+
+.. autofunction:: build_cycles_fromEvents
+

@@ -1,0 +1,7 @@
+﻿getUserTemplateFolder
+=================================================================
+
+.. currentmodule:: pyCGM2.flow.flowFilters
+
+.. autofunction:: getUserTemplateFolder
+

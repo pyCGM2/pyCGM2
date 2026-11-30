@@ -1,0 +1,7 @@
+﻿gatherNormalizedCycles
+=================================================================
+
+.. currentmodule:: pyCGM2.Mek.mek.mekPlot
+
+.. autofunction:: gatherNormalizedCycles
+

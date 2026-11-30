@@ -1,0 +1,36 @@
+﻿MekTrial
+========
+
+.. currentmodule:: pyCGM2.Mek.mek.mekStore
+
+.. autoclass:: MekTrial
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MekTrial.__init__
+      ~MekTrial.documents
+      ~MekTrial.environment_hashes
+      ~MekTrial.jobs
+      ~MekTrial.processing
+      ~MekTrial.processings
+      ~MekTrial.query
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~MekTrial.measurement_type
+      ~MekTrial.path
+   
+   

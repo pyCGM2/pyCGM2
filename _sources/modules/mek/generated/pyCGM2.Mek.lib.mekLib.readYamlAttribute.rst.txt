@@ -1,0 +1,7 @@
+﻿readYamlAttribute
+===========================================================
+
+.. currentmodule:: pyCGM2.Mek.lib.mekLib
+
+.. autofunction:: readYamlAttribute
+

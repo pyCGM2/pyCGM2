@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>MarkerAnomalyDetectionRollingProcedure &#8212; pyCGM2-API 4.4rc2 documentation</title>
+    <title>MarkerAnomalyDetectionRollingProcedure &#8212; pyCGM2-API 5.0rc1 documentation</title>
   
   
   
@@ -38,14 +38,14 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=a95f357e85573c9b56d5" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=a95f357e85573c9b56d5" />
 
-    <script src="../../../_static/documentation_options.js?v=41e7a66b"></script>
+    <script src="../../../_static/documentation_options.js?v=a24548f3"></script>
     <script src="../../../_static/doctools.js?v=9bcbadda"></script>
     <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'modules/anomaly/generated/pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure';</script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
-    <link rel="next" title="AnomalyCorrectionProcedure" href="pyCGM2.Anomaly.anomalyCorrectionProcedures.AnomalyCorrectionProcedure.html" />
+    <link rel="next" title="MarkerPresenceDetectionProcedure" href="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerPresenceDetectionProcedure.html" />
     <link rel="prev" title="GaitEventAnomalyProcedure" href="pyCGM2.Anomaly.anomalyDetectionProcedures.GaitEventAnomalyProcedure.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -121,8 +121,8 @@
       
     
     
-    <img src="../../../_static/pyCGM2-logo2.png" class="logo__image only-light" alt="pyCGM2-API 4.4rc2 documentation - Home"/>
-    <img src="../../../_static/pyCGM2-logo2.png" class="logo__image only-dark pst-js-only" alt="pyCGM2-API 4.4rc2 documentation - Home"/>
+    <img src="../../../_static/pyCGM2-logo2.png" class="logo__image only-light" alt="pyCGM2-API 5.0rc1 documentation - Home"/>
+    <img src="../../../_static/pyCGM2-logo2.png" class="logo__image only-dark pst-js-only" alt="pyCGM2-API 5.0rc1 documentation - Home"/>
   
   
 </a></div>
@@ -587,16 +587,15 @@
 </ul>
 </details></li>
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="../anomaly.html">Anomaly</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyChecks.checkStaticAnomalies.html">checkStaticAnomalies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyChecks.checkDynamicAnomalies.html">checkDynamicAnomalies</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyFilters.AnomalyDetectionFilter.html">AnomalyDetectionFilter</a></li>
-<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyFilters.AnomalyCorrectionFilter.html">AnomalyCorrectionFilter</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyDetectionProcedures.AnomalyDetectionProcedure.html">AnomalyDetectionProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyDetectionProcedures.AnthropoDataAnomalyProcedure.html">AnthropoDataAnomalyProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyDetectionProcedures.ForcePlateAnomalyProcedure.html">ForcePlateAnomalyProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyDetectionProcedures.GaitEventAnomalyProcedure.html">GaitEventAnomalyProcedure</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">MarkerAnomalyDetectionRollingProcedure</a></li>
-<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyCorrectionProcedures.AnomalyCorrectionProcedure.html">AnomalyCorrectionProcedure</a></li>
-<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyCorrectionProcedures.MarkerAnomalyCorrectionProcedure.html">MarkerAnomalyCorrectionProcedure</a></li>
-<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyCorrectionProcedures.plot_dendrogram.html">plot_dendrogram</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerPresenceDetectionProcedure.html">MarkerPresenceDetectionProcedure</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../emg/emg.html">EMG</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -656,12 +655,6 @@
 <li class="toctree-l2"><a class="reference internal" href="../../imu/generated/pyCGM2.IMU.Procedures.imuReaderProcedures.synchroniseNotAlignedDataFrames.html">synchroniseNotAlignedDataFrames</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../imu/generated/pyCGM2.IMU.imuSpecificReaders.read_blueTridentCsv.html">read_blueTridentCsv</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../imu/generated/pyCGM2.IMU.imuSpecificReaders.read_imu_kinventCsv.html">read_imu_kinventCsv</a></li>
-</ul>
-</details></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../../inspector/inspector.html">Inspector</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../inspector/generated/pyCGM2.Inspector.inspectorFilters.InspectorFilter.html">InspectorFilter</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../inspector/generated/pyCGM2.Inspector.inspectorProcedures.InspectorProcedure.html">InspectorProcedure</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../../inspector/generated/pyCGM2.Inspector.inspectorProcedures.MarkerPresenceDetectionProcedure.html">MarkerPresenceDetectionProcedure</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../../math/math.html">Math</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -957,6 +950,95 @@
 <li class="toctree-l2"><a class="reference internal" href="../../enums/generated/pyCGM2.enums.enumFromtext.html">enumFromtext</a></li>
 </ul>
 </details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../cycles/cycles.html">Cycles</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.build_cycles_fromEvents.html">build_cycles_fromEvents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.cycleFilter.CyclesFilter.html">CyclesFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.cycleBuilders.CyclesBuilder.html">CyclesBuilder</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.cycleBuilders.GaitCyclesBuilder.html">GaitCyclesBuilder</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.cycleFilter.Cycle.html">Cycle</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.cycleFilter.GaitCycle.html">GaitCycle</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../cycles/generated/pyCGM2.Cycles.cycleFilter.Cycles.html">Cycles</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../gap/gap.html">Gap</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../gap/generated/pyCGM2.Gap.gapFilters.GapFillingFilter.html">GapFillingFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../gap/generated/pyCGM2.Gap.gapFillingProcedures.GapFillingProcedure.html">GapFillingProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../gap/generated/pyCGM2.Gap.gapFillingProcedures.Burke2016KalmanGapFillingProcedure.html">Burke2016KalmanGapFillingProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../gap/generated/pyCGM2.Gap.gapFillingProcedures.Gloersen2016GapFillingProcedure.html">Gloersen2016GapFillingProcedure</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../mek/mek.html">Mek</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekExtract.mekExtractFilter.html">mekExtractFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekNormalize.mekNormalizeFilter.html">mekNormalizeFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekNormalize.normalize.html">normalize</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekOperations.compute_spatio_temporal_parametersOperation.html">compute_spatio_temporal_parametersOperation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekScore.ScoreFilter.html">ScoreFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekScore.ScoreProcedure.html">ScoreProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekScore.CGM1_GPS.html">CGM1_GPS</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.mekPlotFilter.html">mekPlotFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.AbstractMekPlotProcedure.html">AbstractMekPlotProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.mekPlotNormalizedLayoutProcedure.html">mekPlotNormalizedLayoutProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.mekPlotNormalizedEmgLayoutProcedure.html">mekPlotNormalizedEmgLayoutProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.mekPlotTemporalEmgLayoutProcedure.html">mekPlotTemporalEmgLayoutProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.loadLayout.html">loadLayout</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.fillEmgLayout.html">fillEmgLayout</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekPlot.gatherNormalizedCycles.html">gatherNormalizedCycles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekFlow.build_session_conditions_dataframe.html">build_session_conditions_dataframe</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekTools.mekAttributesToDict.html">mekAttributesToDict</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekTools.writeDataset.html">writeDataset</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekTools.iter_sets.html">iter_sets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekTools.iter_grp.html">iter_grp</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekQuery.MekQuery.html">MekQuery</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekQuery.MekNode.html">MekNode</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekStore.MekStore.html">MekStore</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekStore.MekTrial.html">MekTrial</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekStore.MekProcessing.html">MekProcessing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekStore.MekRun.html">MekRun</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.mek.mekStore.MekJob.html">MekJob</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.lib.mekLib.setDictToYamlAttribute.html">setDictToYamlAttribute</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.lib.mekLib.readYamlAttribute.html">readYamlAttribute</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.lib.mekLib.gatherCycles.html">gatherCycles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.pipe.pipe.PipeSessionBuilderFilter.html">PipeSessionBuilderFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.pipe.pipe.PipeSessionSingleFileProcedure.html">PipeSessionSingleFileProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.pipe.pipe.PipeSessionFlowUserSettingsProcedure.html">PipeSessionFlowUserSettingsProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.pipe.pipe.build_trial.html">build_trial</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../mek/generated/pyCGM2.Mek.pipe.pipe.run_pipe.html">run_pipe</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../flow/flow.html">Flow</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.flowFilters.FlowEdittingFilter.html">FlowEdittingFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.flowFilters.findFlowTemplate.html">findFlowTemplate</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.flowFilters.getUserTemplateFolder.html">getUserTemplateFolder</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.procedures.flowProcedures.AbstractFlowProcedure.html">AbstractFlowProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.procedures.eclipseFlowProcedure.EclipseFlowProcedure.html">EclipseFlowProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.list_conditions.html">list_conditions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_condition.html">get_condition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_condition_details.html">get_condition_details</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_trials_by_condition.html">get_trials_by_condition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_emg_trials_by_condition.html">get_emg_trials_by_condition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_emg_configuration.html">get_emg_configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_emg_processing.html">get_emg_processing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_EmgRepresentative.html">get_EmgRepresentative</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_FittingTrials.html">get_FittingTrials</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.get_CalibrationTrials.html">get_CalibrationTrials</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.build_session_conditions_dataframe.html">build_session_conditions_dataframe</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.emg_ordered_dict_to_list.html">emg_ordered_dict_to_list</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.homogeneizeTranslators.html">homogeneizeTranslators</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../flow/generated/pyCGM2.flow.settingsHandler.homogeneizeEmgSettings.html">homogeneizeEmgSettings</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../core/core.html">Core utilities</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.log.pyCGM2_Logger.html">pyCGM2_Logger</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.decorators.tracker.time_tracker.html">time_tracker</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.decorators.tracker.timetrackerLog.html">timetrackerLog</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.normativeDataHelpers.NormativeStpHelper.html">NormativeStpHelper</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.generatePipeline.scanViconTemplatePipeline.html">scanViconTemplatePipeline</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.feature.featureProcedure.AbstractFeatureProcedure.html">AbstractFeatureProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.feature.featureProcedure.ConcreteFeatureProcedure.html">ConcreteFeatureProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.feature.feautureFilter.VeryBasicFilter.html">VeryBasicFilter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../core/generated/pyCGM2.feature.feautureFilter.procedureFilter.html">procedureFilter</a></li>
+</ul>
+</details></li>
 </ul>
 </div>
 </nav></div>
@@ -1026,7 +1108,11 @@
 <dt class="sig sig-object py" id="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">pyCGM2.Anomaly.anomalyDetectionProcedures.</span></span><span class="sig-name descname"><span class="pre">MarkerAnomalyDetectionRollingProcedure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">markers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">List</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plot</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure" title="Link to this definition">#</a></dt>
 <dd><p>Marker anomaly detection using rolling statistics.</p>
-<p>This class implements a procedure for detecting anomalies in marker trajectories using rolling statistics.</p>
+<p>Each coordinate (X, Y, Z) of a marker trajectory is compared to its rolling
+median (or mean) with <a class="reference internal" href="../../signal/generated/pyCGM2.Signal.anomaly.anomaly_rolling.html#pyCGM2.Signal.anomaly.anomaly_rolling" title="pyCGM2.Signal.anomaly.anomaly_rolling"><code class="xref py py-func docutils literal notranslate"><span class="pre">pyCGM2.Signal.anomaly.anomaly_rolling()</span></code></a>.
+A frame is an anomaly if at least one coordinate is flagged (union of the 3 axes).</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">Output</span></code> of the anomaly dictionary is <code class="docutils literal notranslate"><span class="pre">{marker:</span> <span class="pre">[frames]}</span></code>, with frames
+expressed in the acquisition frame numbering.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure.m_markers">
 <span class="sig-name descname"><span class="pre">m_markers</span></span><a class="headerlink" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure.m_markers" title="Link to this definition">#</a></dt>
@@ -1072,12 +1158,12 @@
 </dd></dl>
 
 <dl class="py attribute">
-<dt class="sig sig-object py" id="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._treshold">
-<span class="sig-name descname"><span class="pre">_treshold</span></span><a class="headerlink" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._treshold" title="Link to this definition">#</a></dt>
-<dd><p>Detector threshold associated with the standard deviation.</p>
+<dt class="sig sig-object py" id="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._threshold">
+<span class="sig-name descname"><span class="pre">_threshold</span></span><a class="headerlink" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._threshold" title="Link to this definition">#</a></dt>
+<dd><p>Detector threshold.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>int</p>
+<dd class="field-odd"><p>float</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1102,7 +1188,8 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>markers</strong> (<em>List</em>) – List of marker labels.</p></li>
 <li><p><strong>plot</strong> (<em>bool</em><em>, </em><em>optional</em>) – Flag indicating whether to enable plotting. Defaults to False.</p></li>
-<li><p><strong>**kwargs</strong> – Additional keyword arguments including aprioriError, window, treshold, and method.</p></li>
+<li><p><strong>**kwargs</strong> – aprioriError (default 3), window (default 10), threshold (default 3)
+and method (default ‘median’). The legacy spelling <code class="docutils literal notranslate"><span class="pre">treshold</span></code> is still accepted.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1132,7 +1219,8 @@
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>acq</strong> (<em>btk.btkAcquisition</em>) – A btk acquisition instance.</p></li>
 <li><p><strong>filename</strong> (<em>str</em>) – Filename of the data being processed.</p></li>
-<li><p><strong>options</strong> (<em>Dict</em>) – Additional options passed from the filter.</p></li>
+<li><p><strong>options</strong> (<em>Dict</em>) – Additional options passed from the filter. It can include
+‘frameRange’ ([firstFrame, lastFrame]) to restrict the analysis.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1162,11 +1250,11 @@
       </div>
     </a>
     <a class="right-next"
-       href="pyCGM2.Anomaly.anomalyCorrectionProcedures.AnomalyCorrectionProcedure.html"
+       href="pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerPresenceDetectionProcedure.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">AnomalyCorrectionProcedure</p>
+        <p class="prev-next-title">MarkerPresenceDetectionProcedure</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1194,7 +1282,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._plot"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure._plot</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._aprioriError"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure._aprioriError</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._window"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure._window</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._treshold"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure._treshold</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._threshold"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure._threshold</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure._method"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure._method</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure.__init__"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure.__init__()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure.run"><code class="docutils literal notranslate"><span class="pre">MarkerAnomalyDetectionRollingProcedure.run()</span></code></a></li>
