@@ -16,8 +16,7 @@ from pyCGM2.Model.CGM2 import cgm2
 from pyCGM2.Model.CGM2 import decorators
 from pyCGM2.ForcePlates import forceplates
 from pyCGM2.Signal import signal_processing
-from pyCGM2.Anomaly import anomalyFilters
-from pyCGM2.Anomaly import anomalyDetectionProcedures
+from pyCGM2.Anomaly import anomalyChecks
 from pyCGM2.Model.Procedures import modelQuality
 from pyCGM2.Lib.Processing import progression
 from pyCGM2.Model.model import Model
@@ -99,27 +98,9 @@ def calibrate(DATA_PATH:str,calibrateFilenameLabelled:str,translators:Dict,
         raise Exception("[pyCGM2] Calibration aborted. Gap find during interval [%i-%i]. Crop your c3d " %(vff,vlf))
 
     # --------------------ANOMALY------------------------------
-    # --Check MP
-    adap = anomalyDetectionProcedures.AnthropoDataAnomalyProcedure( required_mp)
-    adf = anomalyFilters.AnomalyDetectionFilter(None,None,adap)
-    mp_anomaly = adf.run()
-    if mp_anomaly["ErrorState"]: detectAnomaly = True
-
-    # --marker presence
     markersets = [cgm.CGM1.LOWERLIMB_TRACKING_MARKERS, cgm.CGM1.THORAX_TRACKING_MARKERS, cgm.CGM1.UPPERLIMB_TRACKING_MARKERS]
-    for markerset in markersets:
-        mpdp = anomalyDetectionProcedures.MarkerPresenceDetectionProcedure(markerset)
-        adf = anomalyFilters.AnomalyDetectionFilter(acqStatic,calibrateFilenameLabelled,mpdp)
-        inspector = adf.run()["Output"]
-
-        # # --marker outliers
-        if inspector["In"] !=[]:
-            madp = anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure(inspector["In"], plot=False, window=4,threshold = 3)
-            adf = anomalyFilters.AnomalyDetectionFilter(acqStatic,calibrateFilenameLabelled,madp)
-            anomaly = adf.run()
-            anomalyIndexes = anomaly["Output"]
-            if anomaly["ErrorState"]: detectAnomaly = True
-
+    anomalyReport = anomalyChecks.checkStaticAnomalies(acqStatic,calibrateFilenameLabelled,required_mp,markersets)
+    if anomalyReport["ErrorState"]: detectAnomaly = True
 
     if detectAnomaly and anomalyException:
         raise Exception ("Anomalies has been detected - Check Warning message of the log file")
@@ -328,27 +309,10 @@ def fitting(model:Model,DATA_PATH:str, reconstructFilenameLabelled:str,
         if marker not in model.getStaticTrackingMarkers():
             LOGGER.logger.warning("[pyCGM2-Anomaly]  marker [%s] - not used during static calibration - wrong kinematic for the segment attached to this marker. "%(marker))
 
-    # --marker presence
+    # --marker presence, marker outliers, force plates
     markersets = [cgm.CGM1.LOWERLIMB_TRACKING_MARKERS, cgm.CGM1.THORAX_TRACKING_MARKERS, cgm.CGM1.UPPERLIMB_TRACKING_MARKERS]
-    for markerset in markersets:
-        mpdp = anomalyDetectionProcedures.MarkerPresenceDetectionProcedure(markerset)
-        adf = anomalyFilters.AnomalyDetectionFilter(acqGait,reconstructFilenameLabelled,mpdp)
-        inspector = adf.run()["Output"]
-
-        # --marker outliers
-        if inspector["In"] !=[]:
-            madp = anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure( inspector["In"], plot=False, window=5,threshold = 3)
-            adf = anomalyFilters.AnomalyDetectionFilter(acqGait,reconstructFilenameLabelled,madp, frameRange=[vff,vlf])
-            anomaly = adf.run()
-            anomalyIndexes = anomaly["Output"]
-            if anomaly["ErrorState"]: detectAnomaly = True
-
-
-    if btkTools.checkForcePlateExist(acqGait):
-        afpp = anomalyDetectionProcedures.ForcePlateAnomalyProcedure()
-        adf = anomalyFilters.AnomalyDetectionFilter(acqGait,reconstructFilenameLabelled,afpp, frameRange=[vff,vlf])
-        anomaly = adf.run()
-        if anomaly["ErrorState"]: detectAnomaly = True
+    anomalyReport = anomalyChecks.checkDynamicAnomalies(acqGait,reconstructFilenameLabelled,markersets,[vff,vlf])
+    if anomalyReport["ErrorState"]: detectAnomaly = True
 
     if detectAnomaly and anomalyException:
         raise Exception ("Anomalies has been detected - Check Warning message of the log file")

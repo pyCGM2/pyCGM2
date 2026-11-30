@@ -6,6 +6,19 @@ pyCGM2.Anomaly
 
 
 
+Checks (used by the CGM pipelines)
+----------------------------------
+
+.. currentmodule:: pyCGM2.Anomaly.anomalyChecks
+
+.. autosummary::
+   :toctree: generated
+   :template: function.rst
+
+   checkStaticAnomalies
+   checkDynamicAnomalies
+
+
 Filters
 -------
 
