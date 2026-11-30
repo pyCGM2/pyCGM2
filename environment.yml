@@ -13,7 +13,6 @@ dependencies:
   - pandas
   - pytest
   - pytest-mpl
-  - scikit-learn  # optional: only Anomaly/experimental (Tests/test_anomalies.py)
   - beautifulsoup4
   - yamlordereddictloader
   - openpyxl
