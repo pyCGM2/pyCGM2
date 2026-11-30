@@ -4,7 +4,8 @@
 
 from pyCGM2.Anomaly import anomalyFilters
 from pyCGM2.Anomaly import anomalyDetectionProcedures
-from pyCGM2.Anomaly import anomalyCorrectionProcedures
+from pyCGM2.Anomaly.experimental import anomalyCorrectionProcedures
+from pyCGM2.Anomaly.experimental import anomalyCorrectionFilters
 from pyCGM2.Nexus import nexusFilters
 from pyCGM2.Nexus import nexusUtils
 from pyCGM2.Nexus import nexusTools
@@ -86,7 +87,7 @@ def main():
         if not args.noCorrection:
             macp = anomalyCorrectionProcedures.MarkerAnomalyCorrectionProcedure(
                 markers, anomaly["Output"], plot=False, distance_threshold=20)
-            acf = anomalyFilters.AnomalyCorrectionFilter(acq, filename, macp)
+            acf = anomalyCorrectionFilters.AnomalyCorrectionFilter(acq, filename, macp)
             acqo = acf.run()
 
             # --------------------------PUSH ------------------------------------

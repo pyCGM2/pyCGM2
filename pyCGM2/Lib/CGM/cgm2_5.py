@@ -24,8 +24,6 @@ from pyCGM2.Processing.ProgressionFrame import progressionFrameProcedures
 from pyCGM2.Signal import signal_processing
 from pyCGM2.Anomaly import anomalyFilters
 from pyCGM2.Anomaly import anomalyDetectionProcedures
-from pyCGM2.Inspector import inspectorFilters
-from pyCGM2.Inspector import inspectorProcedures
 from pyCGM2.Lib.Processing import progression
 from pyCGM2.Model.model import Model
 
@@ -120,9 +118,9 @@ def calibrate(DATA_PATH:str,calibrateFilenameLabelled:str,
     # --marker presence
     markersets = [cgm2.CGM2_5.LOWERLIMB_TRACKING_MARKERS, cgm2.CGM2_5.THORAX_TRACKING_MARKERS, cgm2.CGM2_5.UPPERLIMB_TRACKING_MARKERS]
     for markerset in markersets:
-        ipdp = inspectorProcedures.MarkerPresenceDetectionProcedure( markerset)
-        idf = inspectorFilters.InspectorFilter(acqStatic,calibrateFilenameLabelled,ipdp)
-        inspector = idf.run()
+        mpdp = anomalyDetectionProcedures.MarkerPresenceDetectionProcedure(markerset)
+        adf = anomalyFilters.AnomalyDetectionFilter(acqStatic,calibrateFilenameLabelled,mpdp)
+        inspector = adf.run()["Output"]
 
         # # --marker outliers
         if inspector["In"] !=[]:
@@ -444,9 +442,9 @@ def fitting(model:Model,DATA_PATH:str, reconstructFilenameLabelled:str,
     # --marker presence
     markersets = [cgm2.CGM2_5.LOWERLIMB_TRACKING_MARKERS, cgm2.CGM2_5.THORAX_TRACKING_MARKERS, cgm2.CGM2_5.UPPERLIMB_TRACKING_MARKERS]
     for markerset in markersets:
-        ipdp = inspectorProcedures.MarkerPresenceDetectionProcedure( markerset)
-        idf = inspectorFilters.InspectorFilter(acqGait,reconstructFilenameLabelled,ipdp)
-        inspector = idf.run()
+        mpdp = anomalyDetectionProcedures.MarkerPresenceDetectionProcedure(markerset)
+        adf = anomalyFilters.AnomalyDetectionFilter(acqGait,reconstructFilenameLabelled,mpdp)
+        inspector = adf.run()["Output"]
 
         # --marker outliers
         if inspector["In"] !=[]:

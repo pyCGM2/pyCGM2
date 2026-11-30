@@ -16,7 +16,6 @@ Filters
    :template: class.rst
    
    AnomalyDetectionFilter
-   AnomalyCorrectionFilter
 
 
 Procedures
@@ -36,11 +35,22 @@ DetectionProcedures
    ForcePlateAnomalyProcedure
    GaitEventAnomalyProcedure
    MarkerAnomalyDetectionRollingProcedure
+   MarkerPresenceDetectionProcedure
 
-CorrectionProcedures
-^^^^^^^^^^^^^^^^^^^^^
+Experimental - marker correction
+--------------------------------
 
-.. currentmodule:: pyCGM2.Anomaly.anomalyCorrectionProcedures
+Not used by the CGM pipelines.
+
+.. currentmodule:: pyCGM2.Anomaly.experimental.anomalyCorrectionFilters
+
+.. autosummary::
+   :toctree: generated
+   :template: class.rst
+
+   AnomalyCorrectionFilter
+
+.. currentmodule:: pyCGM2.Anomaly.experimental.anomalyCorrectionProcedures
 
 .. autosummary::
    :toctree: generated
@@ -49,15 +59,8 @@ CorrectionProcedures
    AnomalyCorrectionProcedure
    MarkerAnomalyCorrectionProcedure
 
-
-Functions
---------------------
-
-.. currentmodule:: pyCGM2.Anomaly.anomalyCorrectionProcedures
-
 .. autosummary::
    :toctree: generated
    :template: function.rst
 
    plot_dendrogram
-

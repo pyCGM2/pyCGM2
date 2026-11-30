@@ -1,4 +1,7 @@
-"""Procedures correcting anomalies detected in motion-capture data."""
+"""Experimental - procedures correcting anomalies detected in motion-capture data.
+
+Not used by the CGM pipelines.
+"""
 from scipy.cluster.hierarchy import dendrogram
 from sklearn.cluster import AgglomerativeClustering
 import numpy as np

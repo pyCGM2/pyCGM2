@@ -5,6 +5,7 @@ check out the script : `\\Tests\\test_anomalies.py` for example
 """
 
 from pyCGM2.Signal import anomaly
+from pyCGM2.Tools import btkTools
 from pyCGM2.Utils import utils
 
 import numpy as np
@@ -45,6 +46,59 @@ class AnomalyDetectionProcedure(object):
             dict: A dictionary containing the anomaly output and error state.
         """
         return self.anomaly
+
+
+class MarkerPresenceDetectionProcedure(AnomalyDetectionProcedure):
+    """Check the presence of markers in an acquisition.
+
+    A marker is considered absent if it does not exist in the acquisition or if it is
+    a phantom (all residuals equal to -1).
+
+    The ``Output`` of the anomaly dictionary is ``{"In": [...], "Out": [...]}``.
+    Missing markers are only logged: ``ErrorState`` stays ``False``.
+
+    Args:
+        markers (Optional[List]): Marker labels to check. Defaults to None.
+    """
+
+    def __init__(self, markers: Optional[List] = None):
+        super(MarkerPresenceDetectionProcedure, self).__init__()
+        self.markers = markers
+
+    def run(self, acq: btk.btkAcquisition, filename: str, options: Dict) -> Dict:
+        """Run the marker presence check.
+
+        Args:
+            acq (btk.btkAcquisition): A btk acquisition instance.
+            filename (str): Filename of the data being processed.
+            options (Dict): Additional options passed from the filter (not used).
+
+        Returns:
+            Dict: ``{"In": present markers, "Out": absent markers}``.
+        """
+        markersIn = []
+        markersOut = []
+
+        for marker in self.markers:
+            try:
+                acq.GetPoint(marker)
+            except RuntimeError:
+                markersOut.append(marker)
+            else:
+                # NB: btkTools.isPhantom returns True when the marker is NOT a phantom
+                if not btkTools.isPhantom(acq, marker):
+                    markersOut.append(marker)
+                else:
+                    markersIn.append(marker)
+
+        if markersIn != [] and markersOut != []:
+            for markerOut in markersOut:
+                LOGGER.logger.info("[pyCGM2-Anomaly]  marker [%s] - not exist in the file [%s]" % (markerOut, filename))
+
+        out = {"In": markersIn, "Out": markersOut}
+        self.anomaly["Output"] = out
+        self.anomaly["ErrorState"] = False
+        return out
 
 
 class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):

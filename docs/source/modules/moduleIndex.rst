@@ -18,7 +18,6 @@ This is the API Reference for pyCGM2.
     Events <events/events>
     ForcePlates <forcePlates/forcePlates>
     IMU <imu/imu>
-    Inspector <inspector/inspector>
     Math <math/math>
     Nexus <nexus/nexus>
     Eclipse <nexus/eclipse>
@@ -31,5 +30,4 @@ This is the API Reference for pyCGM2.
     Gap <gap/gap>
     Mek <mek/mek>
     Flow <flow/flow>
-    Inspect (obsolete) <inspect/inspect>
     Core utilities <core/core>
