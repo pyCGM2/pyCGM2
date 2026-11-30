@@ -49,31 +49,3 @@ DetectionProcedures
    GaitEventAnomalyProcedure
    MarkerAnomalyDetectionRollingProcedure
    MarkerPresenceDetectionProcedure
-
-Experimental - marker correction
---------------------------------
-
-Not used by the CGM pipelines.
-
-.. currentmodule:: pyCGM2.Anomaly.experimental.anomalyCorrectionFilters
-
-.. autosummary::
-   :toctree: generated
-   :template: class.rst
-
-   AnomalyCorrectionFilter
-
-.. currentmodule:: pyCGM2.Anomaly.experimental.anomalyCorrectionProcedures
-
-.. autosummary::
-   :toctree: generated
-   :template: class.rst
-
-   AnomalyCorrectionProcedure
-   MarkerAnomalyCorrectionProcedure
-
-.. autosummary::
-   :toctree: generated
-   :template: function.rst
-
-   plot_dendrogram
