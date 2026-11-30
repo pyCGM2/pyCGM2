@@ -1,4 +1,6 @@
-{% set version = load_file_regex(load_file="pyCGM2/__init__.py", regex_pattern='__version__\s*=\s*"([^"]+)"').group(1) %}
+{# version read from the working copy (relative to recipe/): it selects the tag to build (git_rev below),
+   so it must be known before the source is fetched #}
+{% set version = load_file_regex(load_file="../pyCGM2/__init__.py", regex_pattern='__version__\s*=\s*"([^"]+)"', from_recipe_dir=True).group(1) %}
 
 package:
   name: pycgm2
