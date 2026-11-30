@@ -4,6 +4,7 @@ EMG1_16:
   cols: 4
 
   sup_title : Time-Normalized EMG 
+  dataGroup: Normalize/EMG/rectify/Envelop
 
   plots:
     - title: EMG1

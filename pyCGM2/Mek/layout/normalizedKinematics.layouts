@@ -2,6 +2,7 @@ lowerLimbKinematics:
 
   rows: 5
   cols: 3
+  dataGroup: Normalize/Kinematics/Angles
 
   sup_title : Time-normalized Lower Limb  Kinematics
 
@@ -200,6 +201,7 @@ lowerLimbKinematics:
 trunkKinematics:
   rows: 5
   cols: 3
+  dataGroup: Normalize/Kinematics/Angles
 
   sup_title : Time-normalized Trunk Kinematics
 
@@ -210,11 +212,11 @@ trunkKinematics:
       ylim: [0, 60]
       curves:
         - data: LPelvisAngles.0
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RPelvisAngles.0
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
     - title: Pelvis Obliquity
       position: [0, 1]
@@ -222,11 +224,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LPelvisAngles.1
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RPelvisAngles.1
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Pelvis Rotation
@@ -235,11 +237,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LPelvisAngles.2
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RPelvisAngles.2
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
   # Spine -----------------------------
     - title: Spine Flexion
@@ -248,11 +250,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LSpineAngles.0
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RSpineAngles.0
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
     - title: Spine Adduction
       position: [1, 1]
@@ -260,11 +262,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LSpineAngles.1
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RSpineAngles.1
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Spine Rotation
@@ -273,11 +275,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LSpineAngles.2
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RSpineAngles.2
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
   # Thorax -----------------------------
     - title: Thorax Anteversion
@@ -286,11 +288,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LThoraxAngles.0
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RThoraxAngles.0
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
     - title: Thorax Obliquity
       position: [2, 1]
@@ -298,11 +300,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LThoraxAngles.1
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RThoraxAngles.1
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Thorax Rotation
@@ -311,11 +313,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LThoraxAngles.2
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RThoraxAngles.2
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 
 
@@ -326,11 +328,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LNeckAngles.0
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RNeckAngles.0
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
     - title: Neck Lateral Tilt
       position: [3, 1]
@@ -338,11 +340,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LNeckAngles.1
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RNeckAngles.1
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Neck Rotation
@@ -351,11 +353,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LNeckAngles.2
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RNeckAngles.2
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
   # Head -----------------------------
     - title: Head Forward Tilt
@@ -364,11 +366,11 @@ trunkKinematics:
       ylim: [-50, 30]
       curves:
         - data: LHeadAngles.0
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RHeadAngles.0
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
     - title: Head Lateral Tilt
       position: [4, 1]
@@ -376,11 +378,11 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LHeadAngles.1
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RHeadAngles.1
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Head Adduction
@@ -389,17 +391,18 @@ trunkKinematics:
       ylim: [-30, 30]
       curves:
         - data: LHeadAngles.2
-          label: Left
-          color: red
+          legendLabel: Left
+          eventContext: Left
         - data: RHeadAngles.2
-          label: Right
-          color: blue
+          legendLabel: Right
+          eventContext: Right
 
 upperKinematics:
   rows: 5
   cols: 3
+  dataGroup: Normalize/Kinematics/Angles
 
-  sup_title : Time-normalized Lower Limb  Kinematics
+  sup_title : Time-normalized Upper Limb Kinematics
 
   # Shoulder ----------------------------
   plots:
@@ -408,24 +411,24 @@ upperKinematics:
       ylabel: Amplitude
       ylim: [-60, 60]
       curves:
-        - data: LPelvisAngles.0
-          label: Left
-          color: red
-        - data: RPelvisAngles.0
-          label: Right
-          color: blue
+        - data: LShoulderAngles.0
+          legendLabel: Left
+          eventContext: Left
+        - data: RShoulderAngles.0
+          legendLabel: Right
+          eventContext: Right
 
     - title: Shoulder Adduction
       position: [0, 1]
       ylabel: Amplitude
       ylim: [-30, 30]
       curves:
-        - data: LPelvisAngles.1
-          label: Left
-          color: red
-        - data: RPelvisAngles.1
-          label: Right
-          color: blue
+        - data: LShoulderAngles.1
+          legendLabel: Left
+          eventContext: Left
+        - data: RShoulderAngles.1
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Shoulder Rotation
@@ -433,12 +436,12 @@ upperKinematics:
       ylabel: Amplitude
       ylim: [-30, 30]
       curves:
-        - data: LPelvisAngles.2
-          label: Left
-          color: red
-        - data: RPelvisAngles.2
-          label: Right
-          color: blue
+        - data: LShoulderAngles.2
+          legendLabel: Left
+          eventContext: Left
+        - data: RShoulderAngles.2
+          legendLabel: Right
+          eventContext: Right
 
   # Elbow -----------------------------
     - title: Elbow Flexion
@@ -446,12 +449,12 @@ upperKinematics:
       ylabel: Amplitude
       ylim: [-60, 60]
       curves:
-        - data: LHipAngles.0
-          label: Left
-          color: red
-        - data: RHipAngles.0
-          label: Right
-          color: blue
+        - data: LElbowAngles.0
+          legendLabel: Left
+          eventContext: Left
+        - data: RElbowAngles.0
+          legendLabel: Right
+          eventContext: Right
 
     
 
@@ -461,24 +464,24 @@ upperKinematics:
       ylabel: Amplitude
       ylim: [-30, 30]
       curves:
-        - data: LKneeAngles.0
-          label: Left
-          color: red
-        - data: RKneeAngles.0
-          label: Right
-          color: blue
+        - data: LWristAngles.0
+          legendLabel: Left
+          eventContext: Left
+        - data: RWristAngles.0
+          legendLabel: Right
+          eventContext: Right
 
     - title: Wrist Extension
       position: [2, 1]
       ylabel: Amplitude
       ylim: [-30, 30]
       curves:
-        - data: LKneeAngles.1
-          label: Left
-          color: red
-        - data: RKneeAngles.1
-          label: Right
-          color: blue
+        - data: LWristAngles.1
+          legendLabel: Left
+          eventContext: Left
+        - data: RWristAngles.1
+          legendLabel: Right
+          eventContext: Right
 
 
     - title: Wrist Rotation
@@ -486,9 +489,9 @@ upperKinematics:
       ylabel: Amplitude
       ylim: [0, 160]
       curves:
-        - data: LKneeAngles.2
-          label: Left
-          color: red
-        - data: RKneeAngles.2
-          label: Right
-          color: blue
+        - data: LWristAngles.2
+          legendLabel: Left
+          eventContext: Left
+        - data: RWristAngles.2
+          legendLabel: Right
+          eventContext: Right
