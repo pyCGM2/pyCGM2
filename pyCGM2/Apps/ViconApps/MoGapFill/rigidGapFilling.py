@@ -49,7 +49,7 @@ def main(args=None):
         subject = nexusTools.getActiveSubject(NEXUS)
 
         # btkAcq builder
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,reconstructFilenameLabelledNoExt,subject)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,reconstructFilenameLabelledNoExt,subject,analogChannels=[])
         acqGait = nacf.build()
 
         ff = acqGait.GetFirstFrame()-1

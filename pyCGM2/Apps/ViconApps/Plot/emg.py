@@ -59,11 +59,12 @@ def temporal(args):
         subject = nexusTools.getActiveSubject(NEXUS)
 
 
-        # btk Acquisition
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,inputFileNoExt,subject)
-        acq = nacf.build()
-
         emgChannels = emgManager.getChannels()
+
+        # btk Acquisition (only the emg channels declared in emg.settings are imported)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,inputFileNoExt,subject,
+                                                            analogChannels=emgChannels)
+        acq = nacf.build()
 
         emg.processEMG_fromBtkAcq(acq, emgChannels,
             highPassFrequencies=bandPassFilterFrequencies,
@@ -140,8 +141,9 @@ def normalized(args):
         subject = nexusTools.getActiveSubject(NEXUS)
         LOGGER.logger.info(  "Subject name : " + subject  )
 
-        # btkAcq builder
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,inputFileNoExt,subject)
+        # btkAcq builder (only the emg channels declared in emg.settings are imported)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,inputFileNoExt,subject,
+                                                            analogChannels=emgChannels)
         acq = nacf.build()
 
 

@@ -44,7 +44,7 @@ def main(args=None):
 
         # btkAcq builder
         nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,
-            DATA_PATH, filenameLabelledNoExt, subject)
+            DATA_PATH, filenameLabelledNoExt, subject, analogChannels=[])
         acq = nacf.build()
 
         #acq = btkTools.smartReader(str(DATA_PATH+filenameLabelledNoExt+".c3d"))

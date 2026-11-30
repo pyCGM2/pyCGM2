@@ -153,24 +153,32 @@ class AnalogDevice(Device):
         return  unit
 
 
-    def getChannels(self):
+    def getChannels(self, channelNames: Optional[List[str]] = None):
         """
         Retrieves and stores the channels associated with the analog device.
+
+        Args:
+            channelNames (Optional[List[str]]): Channels to retrieve. A channel is kept if its
+                name (e.g. ``EMG1``) or its full label (e.g. ``Voltage.EMG1``) is in the list.
+                None retrieves all channels. Filtering happens before the (costly) data transfer
+                from Nexus.
 
         Returns:
             List[Channel]: A list of Channel objects associated with the device.
         """
+        self.m_channels = []
         for outputId in self.m_outputIds:
-            outputName = self.NEXUS.GetDeviceOutputDetails(self.m_id,outputId)[0]
-            outputType = self.NEXUS.GetDeviceOutputDetails(self.m_id,outputId)[1]
-            unit = str(self.NEXUS.GetDeviceOutputDetails(self.m_id,outputId)[2])
-            i=0
-            for channelId in self.NEXUS.GetDeviceOutputDetails(self.m_id,outputId)[5]:
-                label = str(outputName) +"."+ str(self.NEXUS.GetDeviceOutputDetails(self.m_id,outputId)[4][i])
+            details = self.NEXUS.GetDeviceOutputDetails(self.m_id,outputId)
+            outputName = details[0]
+            outputType = details[1]
+            unit = str(details[2])
+            for name, channelId in zip(details[4], details[5]):
+                label = str(outputName) +"."+ str(name)
+                if channelNames is not None and str(name) not in channelNames and label not in channelNames:
+                    continue
                 values = np.asarray(self.NEXUS.GetDeviceChannel(self.m_id,outputId,channelId)[0])
                 description =  "Analog::"+str(outputType)+" ["+str(self.m_id) + "," + str(channelId)+"]"
                 self.m_channels.append(Channel(label,values,unit,description))
-                i+=1
 
         return self.m_channels
 

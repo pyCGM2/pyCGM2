@@ -61,7 +61,7 @@ def temporal(args):
 
         # btkAcq builder
         nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,
-            DATA_PATH, modelledFilenameNoExt, subject)
+            DATA_PATH, modelledFilenameNoExt, subject, analogChannels=[])
         acq = nacf.build()
 
         # --------------------pyCGM2 MODEL ------------------------------
@@ -143,7 +143,7 @@ def normalized(args):
 
 
         # btkAcq builder
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,modelledFilenameNoExt,subject)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,modelledFilenameNoExt,subject,analogChannels=[])
         acq = nacf.build()
 
         # --------------------------PROCESSING --------------------------------

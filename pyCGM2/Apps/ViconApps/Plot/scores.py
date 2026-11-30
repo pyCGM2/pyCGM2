@@ -82,7 +82,7 @@ def map(args):
         LOGGER.logger.info(  "Subject name : " + subject  )
 
         # btkAcq builder
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,modelledFilenameNoExt,subject)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,modelledFilenameNoExt,subject,analogChannels=[])
         acq = nacf.build()
 
         # --------------------------PROCESSING --------------------------------

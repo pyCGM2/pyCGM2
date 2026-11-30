@@ -75,7 +75,7 @@ def horizontalHistogram(args):
 
     if not ECLIPSE_MODE:
         # btkAcq builder
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,modelledFilenameNoExt,subject)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,modelledFilenameNoExt,subject,analogChannels=[])
         acq = nacf.build()
 
 

@@ -56,7 +56,7 @@ def main(args=None):
 
         # --- btk acquisition ----
         nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,
-            DATA_PATH, reconstructFilenameLabelledNoExt, subject)
+            DATA_PATH, reconstructFilenameLabelledNoExt, subject, analogChannels=[])
         acqGait = nacf.build()
 
         # ----------------------EVENT DETECTOR-------------------------------

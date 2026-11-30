@@ -93,7 +93,7 @@ def main(args=None):
            translators = settings["Translators"]
 
         # btkAcq builder
-        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,reconstructedFilenameLabelledNoExt,subject)
+        nacf = nexusFilters.NexusConstructAcquisitionFilter(NEXUS,DATA_PATH,reconstructedFilenameLabelledNoExt,subject,analogChannels=[])
         acq = nacf.build()
 
         # --------------------------MODEL PROCESSING----------------------------

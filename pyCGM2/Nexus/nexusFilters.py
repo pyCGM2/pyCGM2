@@ -65,16 +65,21 @@ class NexusConstructAcquisitionFilter(object):
         dataPath (str): Data folder path.
         filenameNoExt (str): Filename without its extension.
         subject (str): Subject name (equivalent to VSK name).
+        analogChannels (Optional[List[str]], optional): Analog channels to import (force plates
+            are not affected). None imports all channels (default), an empty list imports none,
+            otherwise only the listed channels (name such as ``EMG1`` or label such as ``Voltage.EMG1``).
 
     """
 
     def __init__(self, NEXUS,
-                 dataPath:str, filenameNoExt:str, subject:str):
+                 dataPath:str, filenameNoExt:str, subject:str,
+                 analogChannels:Optional[List[str]]=None):
         """Initializes the NexusConstructAcquisitionFilter class."""
         self.NEXUS = NEXUS
         self.m_dataPath = dataPath
         self.m_filenameNoExt = filenameNoExt
         self.m_subject = subject
+        self.m_analogChannels = analogChannels
 
         self.m_framerate = self.NEXUS.GetFrameRate()
         #self.m_frames = NEXUS.GetTrialRange()[1]
@@ -275,7 +280,7 @@ class NexusConstructAcquisitionFilter(object):
             end = self.m_lastFrame - 1  # self.m_trialFirstFrame
 
             deviceName = nexusAnalogDevice.getDeviceName() 
-            channels = nexusAnalogDevice.getChannels()
+            channels = nexusAnalogDevice.getChannels(self.m_analogChannels)
             for channel in channels:
                 analog = btk.btkAnalog()
                 analog.SetLabel(channel.getLabel())
@@ -430,7 +435,7 @@ class NexusConstructAcquisitionFilter(object):
         self.appendMarkers()
         if self.m_nexusForcePlates != []:
             self.appendForcePlates()
-        if self.m_nexusAnalogDevices != []:
+        if self.m_nexusAnalogDevices != [] and self.m_analogChannels != []:
             self.appendAnalogs()
         self.appendModelOutputs()
         self.initMetaData()
