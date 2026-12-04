@@ -91,13 +91,13 @@ Analyses:
     Type: External program
     Program display name: Command Prompt
     Export session: Yes
-    Arguments: [/C $TemplateDirectory$\pyCGM2-modelling.bat]
+    Arguments: [/C, $TemplateDirectory$\pyCGM2-modelling.bat]
 
   CGM2 Processing:
     Type: External program
     Program display name: Command Prompt
     Export session: Yes
-    Arguments: [/C $TemplateDirectory$\pyCGM2-processing.bat]
+    Arguments: [/C, $TemplateDirectory$\pyCGM2-processing.bat]
 
 
   # gait events: pyCGM2 menu of QTM (scripting), saved in the .qtm before this workflow
