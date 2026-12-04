@@ -1,0 +1,8 @@
+*.pyc
+*.qtmproj 
+__pycache__/
+Data/
+/Calibrations/
+/AIM models/Backups/
+/Messages/
+Templates/Scripts/src/CGM2/pyCGM2.log
