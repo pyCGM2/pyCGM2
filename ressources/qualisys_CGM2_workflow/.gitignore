@@ -6,3 +6,8 @@ Data/
 /AIM models/Backups/
 /Messages/
 Templates/Scripts/src/CGM2/pyCGM2.log
+# QTM project files created when the folder is opened as a QTM project
+*.qtmproj.ver_*
+/Settings/
+/Meshes/
+.vscode/
