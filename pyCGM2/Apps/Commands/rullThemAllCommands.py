@@ -637,9 +637,11 @@ class MainParser:
         cgmModelling_parser = qtm_cgm_subparser.add_parser("Modelling", help= "CGM Modelling command")
         cgmModelling_parser.add_argument('--debug', action='store_true',
                             help='set logger as debug mode')
+        QPYCGM2_modelling.add_arguments(cgmModelling_parser)
         cgmProcessing_parser = qtm_cgm_subparser.add_parser("Processing", help= "CGM processing command")
         cgmProcessing_parser.add_argument('--debug', action='store_true',
                             help='set logger as debug mode')
+        QPYCGM2_processing.add_arguments(cgmProcessing_parser)
 
 
 
@@ -861,10 +863,11 @@ class MainParser:
  
  
             elif "QTM" in args:
+                # exit code read by the QTM Processing .bat files (1 = anomaly or failure)
                 if args.QTM == "CGM" and args.CGM == "Modelling":
-                    QPYCGM2_modelling.main(args)
+                    raise SystemExit(QPYCGM2_modelling.main(args))
                 elif args.QTM == "CGM" and args.CGM == "Processing":
-                    QPYCGM2_processing.main(args)
+                    raise SystemExit(QPYCGM2_processing.main(args))
                 elif args.QTM == "GaitEvents":
                     QPYCGM2_events.main(args)    
 

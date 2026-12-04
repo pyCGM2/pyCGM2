@@ -1,142 +1,308 @@
 # -*- coding: utf-8 -*-
-"""QTM application processing modelled trials (analysis, plots, reports)."""
+"""QTM application processing the modelled trials: gait cycle analysis and Word report.
+
+Run by the QTM Processing (project automation, ``Templates/pyCGM2-processing.bat``) in the
+session folder, after *Generate Session* (session.xml and c3d export) and *CGM2 Modelling*.
+
+For each measurement type of the session (e.g. ``Gait - CGM2``):
+
+1. the QTM gait events are converted to pyCGM2 events, without duplicates,
+2. the trials with model outputs and valid gait events are kept,
+3. the gait cycle analysis is plotted (spatio-temporal, kinematics, kinetics, ground reaction,
+   MAP, plantar flexor - knee extensor) against the normative dataset of the session,
+
+then the figures go into a Word report (``gaitReport.docx`` in the session folder, listed by
+QTM), built from a docx template as the *flow* report does.
+"""
 
 import argparse
 import os
-import shutil
+from datetime import date
+from pathlib import Path
+from typing import Dict, List, Optional
+
 import warnings
 
+import matplotlib
+matplotlib.use("Agg")  # figures are only exported: no window from a QTM batch
+
 import pyCGM2
-from pyCGM2 import enums
 from pyCGM2.Anomaly import anomalyDetectionProcedures, anomalyFilters
-from pyCGM2.Lib import eventDetector, report
-from pyCGM2.Lib.CGM import cgm1
+from pyCGM2.Lib import analysis, plot
 from pyCGM2.QTM import qtmTools
-from pyCGM2.Report import normativeDatasets
+from pyCGM2.Report import normativeDatasets, report
 from pyCGM2.Tools import btkTools
+from pyCGM2.Tools.btkTools import btk
 from pyCGM2.Utils import files, utils
 
 LOGGER = pyCGM2.LOGGER
 
 warnings.simplefilter(action='ignore', category=FutureWarning)
 
+LOG_FILENAME = "pyCGM2-QTM-CGM2-Processing.log"
+FIGURES_DIRNAME = "pyCGM2-report-figures"
+DEFAULT_TEMPLATE = os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "templates", "gaitreport_Nantes.docxtpl")
+
+# QTM event label -> pyCGM2 (label, context, id)
+QTM_EVENTS = {"Left Foot Strike": ("Foot Strike", "Left", 1),
+              "Left Foot Off": ("Foot Off", "Left", 2),
+              "Right Foot Strike": ("Foot Strike", "Right", 1),
+              "Right Foot Off": ("Foot Off", "Right", 2)}
+
+# "Normative data" field of the session -> pyCGM2 normative dataset (json file, modality)
+NORMATIVE_DATASETS = {"Default": ("CGM23-msm", "Spont"),
+                      "Adults": ("CGM23-msm", "Spont"),
+                      "Children (all)": ("Schwartz2008", "Free"),
+                      "Children (5-8 years)": ("Schwartz2008", "Free"),
+                      "Children (9-11 years)": ("Schwartz2008", "Free"),
+                      "Children (12-15 years)": ("Schwartz2008", "Free"),
+                      "Children (16-18 years)": ("Schwartz2008", "Free")}
+
+# report pages: (page title, needs kinetic cycles, plot function(DATA_PATH, analysis, nds, **export) -> (fig, png))
+PAGES = [
+    ("Spatio-temporel", False,
+     lambda path, ana, nds, **kw: plot.plot_spatioTemporal(path, ana, **kw)),
+    ("Cinématique", False,
+     lambda path, ana, nds, **kw: plot.plot_DescriptiveKinematic(path, ana, "LowerLimb", nds, **kw)),
+    ("Dynamique", True,
+     lambda path, ana, nds, **kw: plot.plot_DescriptiveKinetic(path, ana, "LowerLimb", nds, **kw)),
+    ("Dynamique - réaction du sol", True,
+     lambda path, ana, nds, **kw: plot.plot_DescriptiveGRF(path, ana, None, **kw)),
+    ("Scores (MAP)", False,
+     lambda path, ana, nds, **kw: plot.plot_MAP(path, ana, nds, **kw)),
+    ("Fléchisseurs plantaires - extenseurs du genou", True,
+     lambda path, ana, nds, **kw: plot.plotPFKE(path, ana, nds, **kw)),
+]
+
+
+# --------------------------------------------------------------------------- session.xml
+def _text(section, tag: str) -> str:
+    """Text of a session.xml field, "" if absent."""
+    node = section.find(tag) if section is not None else None
+    return node.text.strip() if node is not None and node.text else ""
+
+
+def _age(birth: str, at: str) -> str:
+    try:
+        b, d = date.fromisoformat(birth), date.fromisoformat(at)
+    except ValueError:
+        return ""
+    return str(d.year - b.year - ((d.month, d.day) < (b.month, b.day)))
+
+
+def report_infos(sessionXML, types: List[str], dynamicMeasurements) -> Dict:
+    """Information shown by the docx template (same structure as the *flow* settings)."""
+    subject, session, subsession = sessionXML.Subject, sessionXML.Session, sessionXML.Subsession
+    sessionDate = _text(session, "Session_date") or _text(session, "Creation_date")
+    ipp = _text(subject, "Patient_ID")
+    conditions = []
+    for type_ in types:
+        first = next(m for m in dynamicMeasurements if qtmTools.isType(m, type_))
+        field = lambda tag: _text(first, tag) or _text(subsession, tag)  # noqa: E731
+        conditions.append({"ConditionID": type_,
+                           "Context": field("Test_condition"),
+                           "Task": field("Task"),
+                           "Shoes": field("Shoes"),
+                           "Orthosis": field("Prothesis_Orthosis"),
+                           "ExternalAid": field("External_aid")})
+    return {"Ipp": ipp, "Date": sessionDate,
+            "SubjectInfo": {"Ipp": ipp,
+                            "Age": _age(_text(subject, "Date_of_birth"), sessionDate),
+                            "Date": sessionDate,
+                            "SessionNumber": _text(session, "Case_ID") or subsession.attrs.get("Filename", "")},
+            "Protocol": {"Conditions": conditions}}
+
+
+def normative_dataset(sessionXML, override: Optional[str] = None) -> normativeDatasets.NormativeData:
+    """Normative dataset from ``--normative file:modality`` or the "Normative data" field."""
+    if override:
+        name, modality = override.split(":")
+    else:
+        choice = _text(sessionXML.Session, "Normative_data") or "Default"
+        if choice not in NORMATIVE_DATASETS:
+            LOGGER.logger.warning(f"normative data [{choice}] not available in pyCGM2: default dataset used")
+            choice = "Default"
+        name, modality = NORMATIVE_DATASETS[choice]
+    LOGGER.logger.info(f"normative dataset: {name} ({modality})")
+    return normativeDatasets.NormativeData(name, modality)
+
+
+# --------------------------------------------------------------------------- trials
+def convert_qtm_events(acq) -> int:
+    """Add the pyCGM2 events matching the QTM gait events, skipping those already there.
+
+    The time of the QTM event is copied as is: btkTools.smartCreateEvent computes the time as
+    frame / frequency, so the frame read back from the written c3d would be one frame later.
+
+    Returns the number of events added (0 when the trial is processed again).
+    """
+    qtmEvents = [ev for ev in btk.Iterate(acq.GetEvents())
+                 if ev.GetContext() == "" and ev.GetLabel() in QTM_EVENTS]
+    added = 0
+    for ev in qtmEvents:
+        label, context, id_ = QTM_EVENTS[ev.GetLabel()]
+        if ev.GetFrame() in btkTools.smartGetEvents(acq, label, context):
+            continue
+        new = btk.btkEvent(label, ev.GetTime(), context, btk.btkEvent.Manual, ev.GetSubject(), "")
+        new.SetFrame(ev.GetFrame())
+        new.SetId(id_)
+        acq.AppendEvent(new)
+        added += 1
+    return added
+
+
+def is_modelled(acq) -> bool:
+    return any(acq.GetPoint(i).GetLabel().endswith("Angles") for i in range(acq.GetPointNumber()))
+
+
+def select_trials(DATA_PATH: str, measurements) -> List[str]:
+    """Trials of a measurement type usable for the analysis: modelled, with valid gait events."""
+    trials = []
+    for measurement in measurements:
+        filename = qtmTools.getFilename(measurement)
+        acq = btkTools.smartReader(DATA_PATH + filename)
+        if not is_modelled(acq):
+            LOGGER.logger.warning(f"[{filename}] excluded: no model output (run CGM2 Modelling)")
+            continue
+        procedure = anomalyDetectionProcedures.GaitEventAnomalyProcedure()
+        anomaly = anomalyFilters.AnomalyDetectionFilter(acq, filename, procedure).run()
+        if anomaly["ErrorState"]:
+            LOGGER.logger.warning(f"[{filename}] excluded: bad gait events")
+            continue
+        trials.append(filename)
+    return trials
+
+
+# --------------------------------------------------------------------------- report
+def add_section(gaitReport: report.Report, index: int, DATA_PATH: str, figures_path: str,
+                type_: str, trials: List[str], nds) -> int:
+    """Analyse the trials of a measurement type and add its pages to the report.
+
+    Returns the number of pages added.
+    """
+    gaitReport.add_analysisSection(f"{type_} ({len(trials)} essai(s))")
+    analysisInstance = analysis.makeAnalysis(DATA_PATH, trials, eventType="Gait")
+    export = dict(OUT_PATH=figures_path, exportPng=True, outputName=type_, show=False)
+    # kinetic cycles = cycles with a foot on a force plate (Left-FP / Right-FP events of the fitting)
+    kinetics = bool(analysisInstance.kineticStats.data)
+    if not kinetics:
+        LOGGER.logger.warning(f"{type_}: no cycle with a foot on a force plate - kinetic pages skipped")
+    pages = 0
+    for title, needsKinetics, plotter in PAGES:
+        if needsKinetics and not kinetics:
+            continue
+        try:
+            _, png = plotter(DATA_PATH, analysisInstance, nds, **export)
+        except Exception as error:  # e.g. no force plate: no kinetics, the report goes on
+            LOGGER.logger.warning(f"{type_} - {title}: figure not generated ({error})")
+            continue
+        if not png.startswith(type_):  # some plots ignore outputName: keep one figure per type
+            os.replace(figures_path + png, figures_path + f"{type_}-{png}")
+            png = f"{type_}-{png}"
+        gaitReport.add_pageToAnalysis(index, png, title)
+        pages += 1
+    LOGGER.logger.info(f"{type_}: {pages} page(s) from {len(trials)} trial(s)")
+    return pages
+
 
 def main(args=None):
-    """Run the application: process the modelled trials of the QTM session.
+    """Run the application: gait analysis and Word report of the QTM session.
 
     Args:
         args (argparse.Namespace, optional): Parsed command-line arguments. If None, arguments are
             parsed from the command line.
+
+    Returns:
+        int: 0 if the report was generated without anomaly, 1 otherwise.
     """
-
-    
-
     if args is None:
-        parser = argparse.ArgumentParser(description='QTM processing')
-        parser.add_argument('--sessionFile', type=str,
-                        help='setting xml file from qtm', default="session.xml")
-        args = parser.parse_args()
-        sessionFilename = args.sessionFile
-    else:
-        sessionFilename = args.sessionFile
-        sessionFolder = args.session_path
-    
-    detectAnomaly = False
-    LOGFILE = sessionFolder /  "pyCGM2-QTM-CGM2-Processing.log"
-    LOGGER.set_file_handler(LOGFILE)
+        args = get_parser().parse_args()
 
+    sessionFolder = Path(getattr(args, "session_path", None) or os.getcwd()).resolve()
+    sessionFilename = getattr(args, "sessionFile", None) or "session.xml"
+    DATA_PATH = str(sessionFolder) + "\\"
 
+    LOGGER.set_file_handler(str(sessionFolder / LOG_FILENAME))
+    LOGGER.setLevel("debug" if getattr(args, "debug", False) else "info")
     LOGGER.logger.info("------------QTM - pyCGM2 CGM Processing---------------")
+    LOGGER.logger.info(f"session folder: {sessionFolder}")
 
-    DATA_PATH = str(sessionFolder)+"\\"
     sessionXML = files.readXml(DATA_PATH, sessionFilename)
-    CGM2_Model = sessionXML.Subsession.CGM2_Model.text
+    LOGGER.logger.info(f"----> {_text(sessionXML.Subsession, 'CGM2_Model')} <------")
+    detectAnomaly = False
 
-    LOGGER.logger.info(f"----> {CGM2_Model} <------")
-    LOGGER.logger.info(f"--------------------------")
-
-    # checkEventsInMokka = bool(sessionXML.Subsession.Check_Events_In_Mokka.text)
-    createPDFReport = args.pdf_report # bool(sessionXML.Subsession.Create_PDF_report.text)
-    # anomalyException = bool(sessionXML.Subsession.Anomaly_Exception.text)
-
-
-    #---------------------------------------------------------------------------
-    # management of the Processed folder
-
+    # QTM events -> pyCGM2 events, written in the c3d
     dynamicMeasurements = qtmTools.findDynamic(sessionXML)
-    for dynamicMeasurement in dynamicMeasurements:
-        reconstructFilenameLabelled = qtmTools.getFilename(dynamicMeasurement)
+    for measurement in dynamicMeasurements:
+        filename = qtmTools.getFilename(measurement)
+        acq = btkTools.smartReader(DATA_PATH + filename)
+        added = convert_qtm_events(acq)
+        if added:
+            btkTools.smartWriter(acq, DATA_PATH + filename)
+        LOGGER.logger.info(f"[{filename}] {added} QTM event(s) converted")
 
-        acq = btkTools.smartReader(
-            str(DATA_PATH+reconstructFilenameLabelled))
-        
-        lfs =  btkTools.smartGetEvents (acq,"Left Foot Strike","")
-        lfo =  btkTools.smartGetEvents (acq,"Left Foot Off","")
-        rfs =  btkTools.smartGetEvents (acq,"Right Foot Strike","")
-        rfo =  btkTools.smartGetEvents (acq,"Right Foot Off","")
+    createReport = utils.toBool(_text(sessionXML.Subsession, "Create_PDF_report") or "True")
+    if not createReport:
+        LOGGER.logger.info("report not requested (session field 'Create PDF report')")
+        return 0
 
-        # acq.ClearEvents() # why clear????
+    nds = normative_dataset(sessionXML, getattr(args, "normative", None))
+    figures_path = DATA_PATH + FIGURES_DIRNAME + "\\"
+    files.createDir(figures_path)
 
-        if lfs !=[]:
-            for it in lfs:
-                btkTools.smartCreateEvent(acq, "Foot Strike", "Left", it, type="Automatic", subject="", desc="",id=1)
-        if lfo !=[]:
-            for it in lfo:
-                btkTools.smartCreateEvent(acq, "Foot Off", "Left", it, type="Manual", subject="", desc="",id=2)
-        if rfs !=[]:
-            for it in rfs:
-                btkTools.smartCreateEvent(acq, "Foot Strike", "Right", it, type="Manual", subject="", desc="",id=1)
-        if rfo !=[]:
-            for it in rfo:
-                btkTools.smartCreateEvent(acq, "Foot Off", "Right", it, type="Manual", subject="", desc="",id=2)
-            
-        btkTools.smartWriter(
-                acq, str(DATA_PATH + reconstructFilenameLabelled))
-        
-    
-    pointSuffix = None
-    # --------------------------GAIT PROCESSING -----------------------
+    gaitReport = report.Report()
+    reportedTypes = []
+    for type_ in qtmTools.detectMeasurementType(sessionXML):
+        measurements = [m for m in dynamicMeasurements if qtmTools.isType(m, type_)]
+        trials = select_trials(DATA_PATH, measurements)
+        if len(trials) < len(measurements):
+            detectAnomaly = True
+        if not trials:
+            LOGGER.logger.error(f"{type_}: no usable trial, section skipped")
+            continue
+        add_section(gaitReport, len(reportedTypes) + 1, DATA_PATH, figures_path, type_, trials, nds)
+        reportedTypes.append(type_)
 
+    if reportedTypes:
+        template = getattr(args, "template", None) or DEFAULT_TEMPLATE
+        infos = report_infos(sessionXML, reportedTypes, dynamicMeasurements)
+        gaitReport.generateWord(template, DATA_PATH, figures_path, processedInfos=infos)
+        docx = DATA_PATH + "gaitReport.docx"
+        LOGGER.logger.info(f"Word report: {docx} (template {os.path.basename(template)})")
+        if not getattr(args, "no_open", False):
+            os.startfile(docx)
+    else:
+        detectAnomaly = True
+        LOGGER.logger.error("no report generated: no usable trial")
 
-    if createPDFReport:
-        nds = normativeDatasets.NormativeData("Schwartz2008", "Free")
-        types = qtmTools.detectMeasurementType(sessionXML)
-        for type in types:
-            modelledTrials = []
-            for dynamicMeasurement in dynamicMeasurements:
-                if qtmTools.isType(dynamicMeasurement, type):
-                    filename = qtmTools.getFilename(dynamicMeasurement)
-                    # event checking
-                    # -----------------------
-                    acq = btkTools.smartReader(DATA_PATH+filename)
-                    geap = anomalyDetectionProcedures.GaitEventAnomalyProcedure()
-                    adf = anomalyFilters.AnomalyDetectionFilter(
-                        acq, filename, geap)
-                    anomaly_events = adf.run()
-                    if anomaly_events["ErrorState"]:
-                        detectAnomaly = True
-                        LOGGER.logger.warning(
-                            "file [%s] not used for generating the gait report. bad gait event detected" % (filename))
-                    else:
-                        modelledTrials.append(filename)
-            try:
-                report.pdfGaitReport(
-                    DATA_PATH, modelledTrials, nds, pointSuffix, title=type)
-                LOGGER.logger.info("Generation of Gait report complete")
-            except Exception as e:
-                LOGGER.logger.error("Generation of Gait report failed")
-                LOGGER.logger.error(e)
-
-    LOGGER.logger.info(
-        "-------------------------------------------------------")
+    LOGGER.logger.info("-------------------------------------------------------")
     if detectAnomaly:
         LOGGER.logger.error(
             "Anomalies has been detected - Find Error messages, then check warning message in the log file")
     else:
         LOGGER.logger.info("workflow return with NO detected anomalies")
-    
-    # os.startfile( os.getcwd()+"\\"+LOGFILE)
+    return 1 if detectAnomaly else 0
+
+
+def add_arguments(parser: argparse.ArgumentParser):
+    """Options of the processing, shared with the ``pyCGM2 QTM CGM Processing`` command."""
+    parser.add_argument("--sessionFile", default="session.xml", help="session file exported by QTM")
+    parser.add_argument("--session-path", dest="session_path", default=None,
+                        help="session folder (default: current folder, as run by QTM)")
+    parser.add_argument("--normative", default=None,
+                        help="normative dataset as file:modality (default: from the session), "
+                             "e.g. Schwartz2008:Free")
+    parser.add_argument("--template", default=None, help="docx template of the report")
+    parser.add_argument("--no-open", dest="no_open", action="store_true",
+                        help="do not open the report in Word")
+
+
+def get_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="QTM CGM processing: gait analysis and Word report")
+    add_arguments(parser)
+    parser.add_argument("--debug", action="store_true", help="set logger as debug mode")
+    return parser
 
 
 if __name__ == '__main__':
-    main(args=None) 
+    raise SystemExit(main())

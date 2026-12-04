@@ -103,6 +103,90 @@ class MarkerPresenceDetectionProcedure(AnomalyDetectionProcedure):
         return out
 
 
+class MarkerGapDetectionProcedure(AnomalyDetectionProcedure):
+    """Detect the gaps (occluded frames, residual -1) of marker trajectories.
+
+    A marker without any valid frame (phantom) is reported as absent, not as a gap.
+
+    The ``Output`` of the anomaly dictionary is::
+
+        {"Gaps": {marker: [[firstFrame, lastFrame], ...]},   # absolute c3d frames
+         "GapFrames": {marker: number of occluded frames},
+         "Absent": [markers without any valid frame],
+         "Checked": [markers checked]}
+
+    ``ErrorState`` is ``True`` if at least one marker has a gap.
+
+    Args:
+        markers (Optional[List]): Marker labels to check. Defaults to None, all the markers
+            of the acquisition (``btkTools.GetMarkerNames``).
+
+    Kwargs (of the filter):
+        frameRange (List[int]): ``[firstFrame, lastFrame]`` (absolute c3d frames) to check.
+    """
+
+    def __init__(self, markers: Optional[List] = None):
+        super(MarkerGapDetectionProcedure, self).__init__()
+        self.markers = markers
+
+    @staticmethod
+    def _gap_segments(occluded: np.ndarray, first_frame: int) -> List[List[int]]:
+        """Contiguous runs of occluded frames, as [first, last] absolute frames."""
+        segments = []
+        start = None
+        for i, flag in enumerate(occluded):
+            if flag and start is None:
+                start = i
+            elif not flag and start is not None:
+                segments.append([first_frame + start, first_frame + i - 1])
+                start = None
+        if start is not None:
+            segments.append([first_frame + start, first_frame + len(occluded) - 1])
+        return segments
+
+    def run(self, acq: btk.btkAcquisition, filename: str, options: Dict) -> Dict:
+        """Run the gap detection.
+
+        Args:
+            acq (btk.btkAcquisition): A btk acquisition instance.
+            filename (str): Filename of the data being processed.
+            options (Dict): Filter options (``frameRange``).
+
+        Returns:
+            Dict: see the class docstring.
+        """
+        markers = self.markers if self.markers is not None else btkTools.GetMarkerNames(acq)
+        first_frame = acq.GetFirstFrame()
+        begin, end = 0, acq.GetPointFrameNumber()
+        if options.get("frameRange") is not None:
+            begin = options["frameRange"][0] - first_frame
+            end = options["frameRange"][1] - first_frame + 1
+
+        gaps, gap_frames, absent, checked = {}, {}, [], []
+        for marker in markers:
+            if not btkTools.isPointExist(acq, marker, ignorePhantom=False):
+                absent.append(marker)
+                continue
+            occluded = acq.GetPoint(marker).GetResiduals().ravel()[begin:end] < 0
+            if occluded.size == 0 or occluded.all():
+                absent.append(marker)
+                continue
+            checked.append(marker)
+            if occluded.any():
+                gaps[marker] = self._gap_segments(occluded, first_frame + begin)
+                gap_frames[marker] = int(occluded.sum())
+
+        if gaps:
+            LOGGER.logger.info("[pyCGM2-Anomaly] file [%s] - %i marker(s) with gaps: %s"
+                               % (filename, len(gaps),
+                                  ", ".join(f"{m} ({n} frames)" for m, n in gap_frames.items())))
+
+        out = {"Gaps": gaps, "GapFrames": gap_frames, "Absent": absent, "Checked": checked}
+        self.anomaly["Output"] = out
+        self.anomaly["ErrorState"] = bool(gaps)
+        return out
+
+
 class MarkerAnomalyDetectionRollingProcedure(AnomalyDetectionProcedure):
     """Marker anomaly detection using rolling statistics.
 

@@ -23,21 +23,44 @@ def getFilename(measurement:bs4.BeautifulSoup):
     return measurement.attrs["Filename"].replace("qtm", "c3d")
 
 
+# QTM value of a ``ForceplateN`` field -> pyCGM2 assignment letter
+# (A: automatic detection, L/R: foot in contact, X: force plate not used)
+FORCEPLATE_ASSIGNMENT = {"auto": "A", "left": "L", "right": "R",
+                         "invalid": "X", "none": "X", "not used": "X", "ignore": "X", "x": "X"}
+MIN_FORCEPLATE_LETTERS = 5
+
+
 def getForcePlateAssigment(measurement:bs4.BeautifulSoup):
     """Returns the force plate assignment from the measurement section.
+
+    Reads the ``Forceplate1``, ``Forceplate2``... fields (in order) and maps each
+    QTM value (Auto, Left, Right, Invalid...) to its pyCGM2 letter (A, L, R, X).
+    An unknown value is assigned ``X`` (plate not used) with a warning. The string is
+    completed with ``A`` up to 5 letters, since pyCGM2 needs at least one letter per
+    force plate of the c3d.
 
     Args:
         measurement (BeautifulSoup): A `measurement` section of the session.xml file.
 
     Returns:
-        str: The force plate assignment.
+        str: The force plate assignment, e.g. "LRAAA".
     """
-    mea = measurement
+    mfpa = ""
+    index = 1
+    while True:
+        node = measurement.find(f"Forceplate{index}")
+        if node is None:
+            break
+        value = (node.text or "").strip()
+        letter = FORCEPLATE_ASSIGNMENT.get(value.lower())
+        if letter is None:
+            LOGGER.logger.warning(f"[pyCGM2] Forceplate{index} = [{value}] unknown assignment: plate not used (X)")
+            letter = "X"
+        mfpa += letter
+        index += 1
 
-    mfpa = mea.find("Forceplate1").text[0] + mea.find("Forceplate2").text[0] + \
-        mea.find("Forceplate3").text[0] + mea.find("Forceplate4").text[0] + \
-        mea.find("Forceplate5").text[0]
-
+    if len(mfpa) < MIN_FORCEPLATE_LETTERS:
+        mfpa = mfpa.ljust(MIN_FORCEPLATE_LETTERS, "A")
     return mfpa
 
 
