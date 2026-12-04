@@ -1,14 +1,16 @@
 @echo off
 rem pyCGM2 - QTM Processing: gait cycle analysis and Word report.
 rem Run by QTM in the session folder (session.xml and c3d files exported by "Generate Session").
-call "%~dp0pyCGM2-python.bat" || goto :error
-"%PYCGM2_PYTHON%" -m pyCGM2.Apps.Commands.rullThemAllCommands QTM CGM Processing %*
+rem
+rem QTM captures the output of the program and only reads it at the end: the console output
+rem (pyCGM2 and OpenSim, several hundred kB) would fill that pipe and block the run. It is
+rem written to a file of the session folder instead, and opened in Notepad if the step fails.
+set "PYCGM2_CONSOLE=%CD%\pyCGM2-QTM-CGM2-Processing-console.log"
+call "%~dp0pyCGM2-python.bat" > "%PYCGM2_CONSOLE%" 2>&1 || goto :error
+"%PYCGM2_PYTHON%" -m pyCGM2.Apps.Commands.rullThemAllCommands QTM CGM Processing %* >> "%PYCGM2_CONSOLE%" 2>&1
 if errorlevel 1 goto :error
 exit /b 0
 
 :error
-echo.
-echo [pyCGM2] Processing ended with errors or anomalies - see pyCGM2-QTM-CGM2-Processing.log in
-echo          %CD%
-pause
+start "" notepad.exe "%PYCGM2_CONSOLE%"
 exit /b 1
