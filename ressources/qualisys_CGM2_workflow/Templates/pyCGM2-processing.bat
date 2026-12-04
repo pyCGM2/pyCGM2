@@ -1,9 +1,14 @@
-rem Set the path to your Miniconda installation directory
-set "CONDA_PATH=C:\Users\fleboeuf\Miniconda3"
+@echo off
+rem pyCGM2 - QTM Processing: gait cycle analysis and Word report.
+rem Run by QTM in the session folder (session.xml and c3d files exported by "Generate Session").
+call "%~dp0pyCGM2-python.bat" || goto :error
+"%PYCGM2_PYTHON%" -m pyCGM2.Apps.Commands.rullThemAllCommands QTM CGM Processing %*
+if errorlevel 1 goto :error
+exit /b 0
 
-rem Set the name of your virtual environment
-set "ENV_NAME=pycgm39"
-
-call "%CONDA_PATH%\Scripts\activate.bat" %ENV_NAME%
-call pyCGM2.exe QTM CGM Processing    
-
+:error
+echo.
+echo [pyCGM2] Processing ended with errors or anomalies - see pyCGM2-QTM-CGM2-Processing.log in
+echo          %CD%
+pause
+exit /b 1

@@ -32,7 +32,7 @@ Types:
     CGM2 - Session:
       Fields: [Test condition, Test operator, Prothesis_Orthosis, Personal aid, Create PDF report, CGM2 Model, Check Events In Mokka, Anomaly Exception]
       Measurements: [Static - CGM2, Left Knee Calibration - CGM2, Right Knee Calibration - CGM2, Gait - CGM2]
-      Analyses: [Generate Session, Gait Events -Optional-, CGM2 Modelling, CGM2 Processing]
+      Analyses: [CGM2 Full workflow, Generate Session, CGM2 Modelling, CGM2 Processing]
       Directory pattern: $Creation date
       Display order: [CGM2 Model]
       Shoes: Barefoot
@@ -87,12 +87,6 @@ Analyses:
     Template: Templates\template_xml.php
     Output file: sessionConfig.yaml
 
-  Gait Events -Optional-:
-    Type: External program
-    Program display name: Command Prompt
-    Export session: Yes
-    Arguments: [/C $TemplateDirectory$\pyCGM2-event.bat]
- 
   CGM2 Modelling:
     Type: External program
     Program display name: Command Prompt
@@ -106,9 +100,10 @@ Analyses:
     Arguments: [/C $TemplateDirectory$\pyCGM2-processing.bat]
 
 
-  #CGM2 FULL WORKFLOW:
-  #  Type: Compound
-  #  Components: [Generate Session, Gait Events Optional,CGM2 Modelling,CGM2 Processing]
+  # gait events: pyCGM2 menu of QTM (scripting), saved in the .qtm before this workflow
+  CGM2 Full workflow:
+    Type: Compound
+    Components: [Generate Session, CGM2 Modelling, CGM2 Processing]
 
   
   
