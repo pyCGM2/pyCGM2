@@ -193,7 +193,7 @@ def calibrate(DATA_PATH:str,calibrateFilenameLabelled:str,
     for target in weights.keys():
         if target not in actual_trackingMarkers:
             weights[target] = 0
-            LOGGER.logger.warning("[pyCGM2] - the IK targeted marker [%s] is not labelled in the acquisition [%s]"%(target,calibrateFilenameLabelled))
+            LOGGER.logger.debug("[pyCGM2] - the IK targeted marker [%s] is not labelled in the acquisition [%s]"%(target,calibrateFilenameLabelled))
         else:
             ikTargets.append(target)
     model.setStaticIkTargets(ikTargets)
@@ -458,7 +458,7 @@ def fitting(model:Model,DATA_PATH:str, reconstructFilenameLabelled:str,
     for target in weights.keys():
         if target not in actual_trackingMarkers or target not in model.getStaticIkTargets():
             weights[target] = 0
-            LOGGER.logger.warning("[pyCGM2] - the IK targeted marker [%s] is not labelled in the acquisition [%s]"%(target,reconstructFilenameLabelled))
+            LOGGER.logger.debug("[pyCGM2] - the IK targeted marker [%s] is not labelled in the acquisition [%s]"%(target,reconstructFilenameLabelled))
 
 
     if ik_flag:

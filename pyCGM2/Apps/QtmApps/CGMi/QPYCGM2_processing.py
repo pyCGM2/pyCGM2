@@ -17,6 +17,8 @@ QTM), built from a docx template as the *flow* report does.
 
 import argparse
 import os
+import shutil
+import tempfile
 from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -30,6 +32,9 @@ import pyCGM2
 from pyCGM2.Anomaly import anomalyDetectionProcedures, anomalyFilters
 from pyCGM2.Lib import analysis, plot
 from pyCGM2.QTM import qtmTools
+from pyCGM2.QTM.qtmMessages import add_qtm_message_handler
+from pyCGM2.Apps.QtmApps.CGMi.QPYCGM2_modelling import check_paths
+from pyCGM2.QTM.qtmPaths import long_path
 from pyCGM2.Report import normativeDatasets, report
 from pyCGM2.Tools import btkTools
 from pyCGM2.Tools.btkTools import btk
@@ -196,9 +201,11 @@ def add_section(gaitReport: report.Report, index: int, DATA_PATH: str, figures_p
         except Exception as error:  # e.g. no force plate: no kinetics, the report goes on
             LOGGER.logger.warning(f"{type_} - {title}: figure not generated ({error})")
             continue
-        if not png.startswith(type_):  # some plots ignore outputName: keep one figure per type
-            os.replace(figures_path + png, figures_path + f"{type_}-{png}")
-            png = f"{type_}-{png}"
+        # short name: the pyCGM2 names (some ignore outputName) exceed the Windows path limit
+        # (260 characters) in the deep QTM session folders
+        short = f"{type_} - {pages + 1:02d}.png"
+        os.replace(figures_path + png, figures_path + short)
+        png = short
         gaitReport.add_pageToAnalysis(index, png, title)
         pages += 1
     LOGGER.logger.info(f"{type_}: {pages} page(s) from {len(trials)} trial(s)")
@@ -218,17 +225,32 @@ def main(args=None):
     if args is None:
         args = get_parser().parse_args()
 
+    # messages also shown in the Messages window of QTM (every line, through a relay process)
+    handler = add_qtm_message_handler(LOGGER.logger, "pyCGM2 Processing")
+    try:
+        return _run(args)
+    except Exception:
+        LOGGER.logger.exception("failed")
+        raise
+    finally:
+        LOGGER.logger.removeHandler(handler)
+        handler.close()
+
+
+def _run(args) -> int:
     sessionFolder = Path(getattr(args, "session_path", None) or os.getcwd()).resolve()
     sessionFilename = getattr(args, "sessionFile", None) or "session.xml"
     DATA_PATH = str(sessionFolder) + "\\"
 
-    LOGGER.set_file_handler(str(sessionFolder / LOG_FILENAME))
+    LOGGER.set_file_handler(long_path(sessionFolder / LOG_FILENAME))  # even in a too deep folder
     LOGGER.setLevel("debug" if getattr(args, "debug", False) else "info")
     LOGGER.logger.info("------------QTM - pyCGM2 CGM Processing---------------")
     LOGGER.logger.info(f"session folder: {sessionFolder}")
 
     sessionXML = files.readXml(DATA_PATH, sessionFilename)
     LOGGER.logger.info(f"----> {_text(sessionXML.Subsession, 'CGM2_Model')} <------")
+    if not check_paths(sessionFolder, sessionXML, _text(sessionXML.Subsession, "CGM2_Model")):
+        return 1
     detectAnomaly = False
 
     # QTM events -> pyCGM2 events, written in the c3d
@@ -247,8 +269,8 @@ def main(args=None):
         return 0
 
     nds = normative_dataset(sessionXML, getattr(args, "normative", None))
-    figures_path = DATA_PATH + FIGURES_DIRNAME + "\\"
-    files.createDir(figures_path)
+    # figures made in a short temporary folder (Windows path limit), then copied in the session folder
+    figures_path = tempfile.mkdtemp(prefix="pyCGM2-") + "\\"
 
     gaitReport = report.Report()
     reportedTypes = []
@@ -267,6 +289,8 @@ def main(args=None):
         template = getattr(args, "template", None) or DEFAULT_TEMPLATE
         infos = report_infos(sessionXML, reportedTypes, dynamicMeasurements)
         gaitReport.generateWord(template, DATA_PATH, figures_path, processedInfos=infos)
+        shutil.rmtree(DATA_PATH + FIGURES_DIRNAME, ignore_errors=True)  # figures of this report only
+        shutil.copytree(figures_path, DATA_PATH + FIGURES_DIRNAME)
         docx = DATA_PATH + "gaitReport.docx"
         LOGGER.logger.info(f"Word report: {docx} (template {os.path.basename(template)})")
         if not getattr(args, "no_open", False):
@@ -274,6 +298,7 @@ def main(args=None):
     else:
         detectAnomaly = True
         LOGGER.logger.error("no report generated: no usable trial")
+    shutil.rmtree(figures_path, ignore_errors=True)
 
     LOGGER.logger.info("-------------------------------------------------------")
     if detectAnomaly:

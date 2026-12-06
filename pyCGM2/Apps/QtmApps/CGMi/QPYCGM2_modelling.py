@@ -21,7 +21,11 @@ from pathlib import Path
 
 import pyCGM2
 from pyCGM2.Apps.QtmApps.CGMi.cgmRunner import QtmCgmSession
+from pyCGM2.Model.Opensim.opensimLog import opensim_log
 from pyCGM2.QTM import qtmTools
+from pyCGM2.QTM.qtmMessages import add_qtm_message_handler
+from pyCGM2.QTM.qtmPaths import log_session_paths
+from pyCGM2.QTM.qtmPaths import long_path
 from pyCGM2.Tools import btkTools
 
 LOGGER = pyCGM2.LOGGER
@@ -29,6 +33,7 @@ LOGGER = pyCGM2.LOGGER
 warnings.simplefilter(action='ignore', category=FutureWarning)
 
 LOG_FILENAME = "pyCGM2-QTM-CGM2-Modelling.log"
+OPENSIM_LOG_FILENAME = "pyCGM2-QTM-CGM2-Modelling-opensim.log"
 
 
 def main(args=None) -> int:
@@ -44,16 +49,36 @@ def main(args=None) -> int:
     if args is None:
         args = get_parser().parse_args()
 
+    # messages also shown in the Messages window of QTM (every line, through a relay process)
+    handler = add_qtm_message_handler(LOGGER.logger, "pyCGM2 Modelling")
+    sessionFolder = Path(getattr(args, "session_path", None) or os.getcwd()).resolve()
+    try:
+        # OpenSim messages in a log of their own (reset), then summarised in the pyCGM2 log
+        # (and sent live to QTM, e.g. the inverse kinematics frame by frame)
+        with opensim_log(sessionFolder / OPENSIM_LOG_FILENAME, LOGGER.logger,
+                         live=lambda msg: handler.send(msg, title="OpenSim")):
+            return _run(args)
+    except Exception:
+        LOGGER.logger.exception("failed")
+        raise
+    finally:
+        LOGGER.logger.removeHandler(handler)
+        handler.close()
+
+
+def _run(args) -> int:
     sessionFolder = Path(getattr(args, "session_path", None) or os.getcwd()).resolve()
     sessionFilename = getattr(args, "sessionFile", None) or "session.xml"
 
-    LOGGER.set_file_handler(str(sessionFolder / LOG_FILENAME))
+    LOGGER.set_file_handler(long_path(sessionFolder / LOG_FILENAME))  # even in a too deep folder
     LOGGER.setLevel("debug" if getattr(args, "debug", False) else "info")
     LOGGER.logger.info("------------QTM - pyCGM2 Modelling---------------")
     LOGGER.logger.info(f"session folder: {sessionFolder}")
 
     session = QtmCgmSession(sessionFolder, sessionFilename)
     LOGGER.logger.info(f"----> {session.model_name} <------")
+    if not check_paths(sessionFolder, session.xml, session.model_name):
+        return 1
     if not session.spec.knee_calibration and (qtmTools.findKneeCalibration(session.xml, "Left") is not None
                                               or qtmTools.findKneeCalibration(session.xml, "Right") is not None):
         LOGGER.logger.warning(f"{session.model_name} does not use the functional knee calibration trials")
@@ -86,6 +111,15 @@ def main(args=None) -> int:
     else:
         LOGGER.logger.info("workflow return with no detected anomalies")
     return 1 if detectAnomaly else 0
+
+
+def check_paths(sessionFolder, sessionXML, model_name) -> bool:
+    """False (error logged) if a file of the run would exceed the Windows path limit."""
+    static = qtmTools.findStatic(sessionXML)
+    return log_session_paths(LOGGER.logger, sessionFolder,
+                             [qtmTools.getFilename(static)] if static is not None else [],
+                             [qtmTools.getFilename(m) for m in qtmTools.findDynamic(sessionXML)],
+                             qtmTools.detectMeasurementType(sessionXML), model_name)
 
 
 def add_arguments(parser: argparse.ArgumentParser):

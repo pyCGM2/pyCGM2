@@ -34,7 +34,7 @@ modules.
 ## 📦 INSTALLATION & PACKAGING
 
 - **Conda package**  
-  `conda install -c opensim-org -c conda-forge pycgm2`, then, on a computer with Vicon Nexus:
+  `conda install -c pyCGM2/label/rc -c opensim-org -c conda-forge pycgm2`, then, on a computer with Vicon Nexus:
   `pyCGM2-setup_NexusPackages` and `pyCGM2-generate_pyCGM2_Nexus`.
 - **`pyproject.toml` replaces `setup.py`**  
   Dependencies are managed by conda only (`recipe/meta.yaml`, `environment.yml`).

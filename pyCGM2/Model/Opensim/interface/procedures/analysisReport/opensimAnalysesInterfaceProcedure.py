@@ -2,6 +2,8 @@
 from typing import List, Tuple, Dict, Optional,Union,Any
 
 import os
+import shutil
+import tempfile
 import pyCGM2; LOGGER = pyCGM2.LOGGER
 
 # pyCGM2
@@ -175,13 +177,29 @@ class AnalysesXmlProcedure(opensimProcedures.OpensimInterfaceXmlProcedure):
         Executes the analysis using the configured XML files.
         """
 
-        self.xml.update()
         if self._externalLoadApplied:
             self.xml_load.update()
 
+        # The analyses write one file per quantity (e.g. <trial>-analyses_MuscleAnalysis_
+        # ActiveFiberForceAlongTendon.sto): in deep session folders, these paths exceed the Windows
+        # limit (260 characters) and OpenSim fails to write them. The tool writes its results in
+        # a short temporary folder, then they are moved to the results folder.
+        tmpDir = tempfile.mkdtemp(prefix="pyCGM2-osim-")
+        try:
+            self.xml.set_one("results_directory", tmpDir)
+            self.xml.update()
+            tool = opensim.AnalyzeTool(self.m_idAnalyses)
+            tool.run()
 
-        tool = opensim.AnalyzeTool(self.m_idAnalyses)
-        tool.run()
+            resultsDir = os.path.abspath(self.m_RES_PATH)
+            os.makedirs(resultsDir, exist_ok=True)
+            for name in os.listdir(tmpDir):
+                # \\?\ prefix: the final path may exceed the 260-character limit
+                shutil.move(os.path.join(tmpDir, name), "\\\\?\\" + os.path.join(resultsDir, name))
+        finally:
+            shutil.rmtree(tmpDir, ignore_errors=True)
+            self.xml.set_one("results_directory", self.m_resultsDir)  # setup file kept as configured
+            self.xml.update()
 
         self.finalize()
 
