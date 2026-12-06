@@ -418,7 +418,8 @@
 <section id="pycgm2.exe-QTM-CGM-Modelling">
 <span id="Modelling"></span><h5>Modelling<a class="headerlink" href="#pycgm2.exe-QTM-CGM-Modelling" title="Link to this heading">#</a></h5>
 <p>CGM Modelling command</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pycgm2</span><span class="o">.</span><span class="n">exe</span> <span class="n">QTM</span> <span class="n">CGM</span> <span class="n">Modelling</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">debug</span><span class="p">]</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pycgm2</span><span class="o">.</span><span class="n">exe</span> <span class="n">QTM</span> <span class="n">CGM</span> <span class="n">Modelling</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">debug</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">sessionFile</span> <span class="n">SESSIONFILE</span><span class="p">]</span>
+                             <span class="p">[</span><span class="o">--</span><span class="n">session</span><span class="o">-</span><span class="n">path</span> <span class="n">SESSION_PATH</span><span class="p">]</span>
 </pre></div>
 </div>
 <section id="pycgm2.exe-QTM-CGM-Modelling-named-arguments">
@@ -428,13 +429,23 @@
 <dd><p>set logger as debug mode</p>
 <p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
 </dd>
+<dt><kbd>--sessionFile</kbd></dt>
+<dd><p>session file exported by QTM</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">'session.xml'</span></code></p>
+</dd>
+<dt><kbd>--session-path</kbd></dt>
+<dd><p>session folder (default: current folder, as run by QTM)</p>
+</dd>
 </dl>
 </section>
 </section>
 <section id="pycgm2.exe-QTM-CGM-Processing">
 <span id="Processing"></span><h5>Processing<a class="headerlink" href="#pycgm2.exe-QTM-CGM-Processing" title="Link to this heading">#</a></h5>
 <p>CGM processing command</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pycgm2</span><span class="o">.</span><span class="n">exe</span> <span class="n">QTM</span> <span class="n">CGM</span> <span class="n">Processing</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">debug</span><span class="p">]</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pycgm2</span><span class="o">.</span><span class="n">exe</span> <span class="n">QTM</span> <span class="n">CGM</span> <span class="n">Processing</span> <span class="p">[</span><span class="o">-</span><span class="n">h</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">debug</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">sessionFile</span> <span class="n">SESSIONFILE</span><span class="p">]</span>
+                              <span class="p">[</span><span class="o">--</span><span class="n">session</span><span class="o">-</span><span class="n">path</span> <span class="n">SESSION_PATH</span><span class="p">]</span>
+                              <span class="p">[</span><span class="o">--</span><span class="n">normative</span> <span class="n">NORMATIVE</span><span class="p">]</span> <span class="p">[</span><span class="o">--</span><span class="n">template</span> <span class="n">TEMPLATE</span><span class="p">]</span>
+                              <span class="p">[</span><span class="o">--</span><span class="n">no</span><span class="o">-</span><span class="nb">open</span><span class="p">]</span>
 </pre></div>
 </div>
 <section id="pycgm2.exe-QTM-CGM-Processing-named-arguments">
@@ -442,6 +453,23 @@
 <dl class="option-list">
 <dt><kbd>--debug</kbd></dt>
 <dd><p>set logger as debug mode</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
+</dd>
+<dt><kbd>--sessionFile</kbd></dt>
+<dd><p>session file exported by QTM</p>
+<p>Default: <code class="docutils literal notranslate"><span class="pre">'session.xml'</span></code></p>
+</dd>
+<dt><kbd>--session-path</kbd></dt>
+<dd><p>session folder (default: current folder, as run by QTM)</p>
+</dd>
+<dt><kbd>--normative</kbd></dt>
+<dd><p>normative dataset as <a class="reference external" href="file:modality">file:modality</a> (default: from the session), e.g. Schwartz2008:Free</p>
+</dd>
+<dt><kbd>--template</kbd></dt>
+<dd><p>docx template of the report</p>
+</dd>
+<dt><kbd>--no-open</kbd></dt>
+<dd><p>do not open the report in Word</p>
 <p>Default: <code class="docutils literal notranslate"><span class="pre">False</span></code></p>
 </dd>
 </dl>

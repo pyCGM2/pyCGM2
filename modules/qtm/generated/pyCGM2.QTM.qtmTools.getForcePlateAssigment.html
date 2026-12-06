@@ -1108,12 +1108,17 @@
 <dt class="sig sig-object py" id="pyCGM2.QTM.qtmTools.getForcePlateAssigment">
 <span class="sig-prename descclassname"><span class="pre">pyCGM2.QTM.qtmTools.</span></span><span class="sig-name descname"><span class="pre">getForcePlateAssigment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">measurement</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">BeautifulSoup</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyCGM2.QTM.qtmTools.getForcePlateAssigment" title="Link to this definition">#</a></dt>
 <dd><p>Returns the force plate assignment from the measurement section.</p>
+<p>Reads the <code class="docutils literal notranslate"><span class="pre">Forceplate1</span></code>, <code class="docutils literal notranslate"><span class="pre">Forceplate2</span></code>… fields (in order) and maps each
+QTM value (Auto, Left, Right, Invalid…) to its pyCGM2 letter (A, L, R, X).
+An unknown value is assigned <code class="docutils literal notranslate"><span class="pre">X</span></code> (plate not used) with a warning. The string is
+completed with <code class="docutils literal notranslate"><span class="pre">A</span></code> up to 5 letters, since pyCGM2 needs at least one letter per
+force plate of the c3d.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>measurement</strong> (<em>BeautifulSoup</em>) – A <cite>measurement</cite> section of the session.xml file.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>str</strong> – The force plate assignment.</p>
+<dd class="field-even"><p><strong>str</strong> – The force plate assignment, e.g. “LRAAA”.</p>
 </dd>
 </dl>
 </dd></dl>
