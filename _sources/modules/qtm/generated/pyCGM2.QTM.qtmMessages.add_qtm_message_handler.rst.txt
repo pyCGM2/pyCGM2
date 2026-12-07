@@ -1,0 +1,7 @@
+﻿add_qtm_message_handler
+==================================================================
+
+.. currentmodule:: pyCGM2.QTM.qtmMessages
+
+.. autofunction:: add_qtm_message_handler
+

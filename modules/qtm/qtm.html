@@ -423,6 +423,9 @@
 <li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.interface.procedures.analysisReport.opensimAnalysesInterfaceProcedure.AnalysesXmlCgmDrivenModelProcedure.html">AnalysesXmlCgmDrivenModelProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.interface.procedures.opensimProcedures.OpensimInterfaceXmlProcedure.html">OpensimInterfaceXmlProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.interface.procedures.inverseKinematics.opensimInverseKinematicsInterfaceProcedure.KalmanInverseKinematicXmlCgmProcedure.html">KalmanInverseKinematicXmlCgmProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.opensimLog.opensim_log.html">opensim_log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.opensimLog.read_opensim_log.html">read_opensim_log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.opensimLog.report_opensim_log.html">report_opensim_log</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.opensimFilters.GeneralOpensimCalibrationProcedure.html">GeneralOpensimCalibrationProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.opensimFilters.CgmOpensimCalibrationProcedures.html">CgmOpensimCalibrationProcedures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../model/generated/pyCGM2.Model.Opensim.opensimFilters.GeneralOpensimFittingProcedure.html">GeneralOpensimFittingProcedure</a></li>
@@ -595,6 +598,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../anomaly/generated/pyCGM2.Anomaly.anomalyDetectionProcedures.ForcePlateAnomalyProcedure.html">ForcePlateAnomalyProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../anomaly/generated/pyCGM2.Anomaly.anomalyDetectionProcedures.GaitEventAnomalyProcedure.html">GaitEventAnomalyProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../anomaly/generated/pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerAnomalyDetectionRollingProcedure.html">MarkerAnomalyDetectionRollingProcedure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../anomaly/generated/pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerGapDetectionProcedure.html">MarkerGapDetectionProcedure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../anomaly/generated/pyCGM2.Anomaly.anomalyDetectionProcedures.MarkerPresenceDetectionProcedure.html">MarkerPresenceDetectionProcedure</a></li>
 </ul>
 </details></li>
@@ -751,6 +755,12 @@
 <li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmTools.get_creation_date.html">get_creation_date</a></li>
 <li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmTools.get_modelled_trials.html">get_modelled_trials</a></li>
 <li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmTools.isType.html">isType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.long_path.html">long_path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.uses_opensim.html">uses_opensim</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.check_session_paths.html">check_session_paths</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.log_session_paths.html">log_session_paths</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmMessages.QtmMessageHandler.html">QtmMessageHandler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generated/pyCGM2.QTM.qtmMessages.add_qtm_message_handler.html">add_qtm_message_handler</a></li>
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../signal/signal.html">Signal</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
@@ -1144,6 +1154,45 @@
 </table>
 </div>
 </section>
+<section id="session-paths">
+<h2>Session paths<a class="headerlink" href="#session-paths" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table autosummary">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.long_path.html#pyCGM2.QTM.qtmPaths.long_path" title="pyCGM2.QTM.qtmPaths.long_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">long_path</span></code></a>(path)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">path</span></code> as a string, with the <code class="docutils literal notranslate"><span class="pre">\\?\</span></code> prefix if it exceeds the limit (Python file functions).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.uses_opensim.html#pyCGM2.QTM.qtmPaths.uses_opensim" title="pyCGM2.QTM.qtmPaths.uses_opensim"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uses_opensim</span></code></a>(model_name)</p></td>
+<td><p>True for the CGM versions run with OpenSim (CGM2.2 and later).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.check_session_paths.html#pyCGM2.QTM.qtmPaths.check_session_paths" title="pyCGM2.QTM.qtmPaths.check_session_paths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check_session_paths</span></code></a>(session_folder, ...)</p></td>
+<td><p>Predict the paths of the run exceeding the Windows limit.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.log_session_paths.html#pyCGM2.QTM.qtmPaths.log_session_paths" title="pyCGM2.QTM.qtmPaths.log_session_paths"><code class="xref py py-obj docutils literal notranslate"><span class="pre">log_session_paths</span></code></a>(logger, session_folder, ...)</p></td>
+<td><p>Log the result of <a class="reference internal" href="generated/pyCGM2.QTM.qtmPaths.check_session_paths.html#pyCGM2.QTM.qtmPaths.check_session_paths" title="pyCGM2.QTM.qtmPaths.check_session_paths"><code class="xref py py-func docutils literal notranslate"><span class="pre">check_session_paths()</span></code></a>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="qtm-messages-window">
+<h2>QTM Messages window<a class="headerlink" href="#qtm-messages-window" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table autosummary">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/pyCGM2.QTM.qtmMessages.QtmMessageHandler.html#pyCGM2.QTM.qtmMessages.QtmMessageHandler" title="pyCGM2.QTM.qtmMessages.QtmMessageHandler"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QtmMessageHandler</span></code></a>(title[, url])</p></td>
+<td><p>Logging handler sending every record (INFO and above) to the QTM Messages window.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table autosummary">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/pyCGM2.QTM.qtmMessages.add_qtm_message_handler.html#pyCGM2.QTM.qtmMessages.add_qtm_message_handler" title="pyCGM2.QTM.qtmMessages.add_qtm_message_handler"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_qtm_message_handler</span></code></a>(logger, title[, ...])</p></td>
+<td><p>Attach a <a class="reference internal" href="generated/pyCGM2.QTM.qtmMessages.QtmMessageHandler.html#pyCGM2.QTM.qtmMessages.QtmMessageHandler" title="pyCGM2.QTM.qtmMessages.QtmMessageHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">QtmMessageHandler</span></code></a> to <code class="docutils literal notranslate"><span class="pre">logger</span></code> and return it (call <code class="docutils literal notranslate"><span class="pre">close</span></code> at the end).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
 </section>
 
 
@@ -1194,6 +1243,10 @@
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#functions">Functions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#session-paths">Session paths</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#qtm-messages-window">QTM Messages window</a><ul class="pst-show_toc_level nav section-nav flex-column">
+</ul>
+</li>
 </ul>
   </nav></div>
 

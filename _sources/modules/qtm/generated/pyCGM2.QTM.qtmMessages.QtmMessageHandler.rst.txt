@@ -1,0 +1,46 @@
+﻿QtmMessageHandler
+=================
+
+.. currentmodule:: pyCGM2.QTM.qtmMessages
+
+.. autoclass:: QtmMessageHandler
+   :members:
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~QtmMessageHandler.__init__
+      ~QtmMessageHandler.acquire
+      ~QtmMessageHandler.addFilter
+      ~QtmMessageHandler.close
+      ~QtmMessageHandler.createLock
+      ~QtmMessageHandler.emit
+      ~QtmMessageHandler.filter
+      ~QtmMessageHandler.flush
+      ~QtmMessageHandler.format
+      ~QtmMessageHandler.get_name
+      ~QtmMessageHandler.handle
+      ~QtmMessageHandler.handleError
+      ~QtmMessageHandler.release
+      ~QtmMessageHandler.removeFilter
+      ~QtmMessageHandler.send
+      ~QtmMessageHandler.setFormatter
+      ~QtmMessageHandler.setLevel
+      ~QtmMessageHandler.set_name
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~QtmMessageHandler.name
+   
+   

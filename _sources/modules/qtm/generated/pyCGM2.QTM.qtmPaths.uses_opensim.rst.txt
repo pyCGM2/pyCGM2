@@ -1,0 +1,7 @@
+﻿uses_opensim
+====================================================
+
+.. currentmodule:: pyCGM2.QTM.qtmPaths
+
+.. autofunction:: uses_opensim
+

@@ -1,0 +1,7 @@
+﻿read_opensim_log
+====================================================================
+
+.. currentmodule:: pyCGM2.Model.Opensim.opensimLog
+
+.. autofunction:: read_opensim_log
+

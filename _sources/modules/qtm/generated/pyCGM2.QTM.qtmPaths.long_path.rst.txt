@@ -1,0 +1,7 @@
+﻿long_path
+=================================================
+
+.. currentmodule:: pyCGM2.QTM.qtmPaths
+
+.. autofunction:: long_path
+

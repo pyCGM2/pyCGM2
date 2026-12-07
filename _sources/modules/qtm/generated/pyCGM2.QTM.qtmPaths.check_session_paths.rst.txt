@@ -1,0 +1,7 @@
+﻿check_session_paths
+===========================================================
+
+.. currentmodule:: pyCGM2.QTM.qtmPaths
+
+.. autofunction:: check_session_paths
+
