@@ -33,7 +33,8 @@ from pyCGM2.Anomaly import anomalyDetectionProcedures, anomalyFilters
 from pyCGM2.Lib import analysis, plot
 from pyCGM2.QTM import qtmTools
 from pyCGM2.QTM.qtmMessages import add_qtm_message_handler
-from pyCGM2.Apps.QtmApps.CGMi.QPYCGM2_modelling import check_paths
+from pyCGM2.Apps.QtmApps.CGMi.QPYCGM2_modelling import (GENERATE_SESSION_ADVICE, check_c3d_files,
+                                                          check_paths)
 from pyCGM2.QTM.qtmPaths import long_path
 from pyCGM2.Report import normativeDatasets, report
 from pyCGM2.Tools import btkTools
@@ -46,7 +47,12 @@ warnings.simplefilter(action='ignore', category=FutureWarning)
 
 LOG_FILENAME = "pyCGM2-QTM-CGM2-Processing.log"
 FIGURES_DIRNAME = "pyCGM2-report-figures"
-DEFAULT_TEMPLATE = os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "templates", "gaitreport_Nantes.docxtpl")
+# Word templates of pyCGM2: gaitreport_EN.docxtpl (English, no header, the default),
+# gaitreport_Nantes.docxtpl (French, header of the Nantes lab)
+PYCGM2_TEMPLATES = os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "templates")
+DEFAULT_TEMPLATE = os.path.join(PYCGM2_TEMPLATES, "gaitreport_EN.docxtpl")
+# Templates folder of the QTM project, set by pyCGM2-processing.bat
+TEMPLATES_DIR_ENV = "PYCGM2_QTM_TEMPLATES"
 
 # QTM event label -> pyCGM2 (label, context, id)
 QTM_EVENTS = {"Left Foot Strike": ("Foot Strike", "Left", 1),
@@ -65,17 +71,17 @@ NORMATIVE_DATASETS = {"Default": ("CGM23-msm", "Spont"),
 
 # report pages: (page title, needs kinetic cycles, plot function(DATA_PATH, analysis, nds, **export) -> (fig, png))
 PAGES = [
-    ("Spatio-temporel", False,
+    ("Spatio-temporal", False,
      lambda path, ana, nds, **kw: plot.plot_spatioTemporal(path, ana, **kw)),
-    ("Cinématique", False,
+    ("Kinematics", False,
      lambda path, ana, nds, **kw: plot.plot_DescriptiveKinematic(path, ana, "LowerLimb", nds, **kw)),
-    ("Dynamique", True,
+    ("Kinetics", True,
      lambda path, ana, nds, **kw: plot.plot_DescriptiveKinetic(path, ana, "LowerLimb", nds, **kw)),
-    ("Dynamique - réaction du sol", True,
+    ("Kinetics - ground reaction", True,
      lambda path, ana, nds, **kw: plot.plot_DescriptiveGRF(path, ana, None, **kw)),
     ("Scores (MAP)", False,
      lambda path, ana, nds, **kw: plot.plot_MAP(path, ana, nds, **kw)),
-    ("Fléchisseurs plantaires - extenseurs du genou", True,
+    ("Plantar flexors - knee extensors", True,
      lambda path, ana, nds, **kw: plot.plotPFKE(path, ana, nds, **kw)),
 ]
 
@@ -179,13 +185,43 @@ def select_trials(DATA_PATH: str, measurements) -> List[str]:
 
 
 # --------------------------------------------------------------------------- report
+def template_folders(sessionFolder: Path) -> List[Path]:
+    """Folders where a template given by its name is looked for, in this order:
+
+    the Templates folder of the QTM project (given by pyCGM2-processing.bat, else found above the
+    session folder, next to ``Settings.paf``, when run outside QTM), then the templates of pyCGM2.
+    """
+    folders = [Path(os.environ[TEMPLATES_DIR_ENV])] if os.environ.get(TEMPLATES_DIR_ENV) else []
+    folders += [parent / "Templates" for parent in sessionFolder.parents if (parent / "Settings.paf").is_file()]
+    return folders + [Path(PYCGM2_TEMPLATES)]
+
+
+def find_template(sessionFolder: Path, sessionXML, override: Optional[str] = None) -> Optional[str]:
+    """Word template of the report: ``--template``, else the "Report template" field of the session.
+
+    The value is a full path, or a file name looked for in :func:`template_folders`. Without value
+    (session made before the field existed), the default template of pyCGM2.
+
+    Returns None if the template is not found.
+    """
+    name = override or _text(sessionXML.Subsession, "Report_template")
+    if not name:
+        return DEFAULT_TEMPLATE
+    if os.path.isabs(name):
+        return name if os.path.isfile(name) else None
+    for folder in template_folders(sessionFolder):
+        if (folder / name).is_file():
+            return str(folder / name)
+    return None
+
+
 def add_section(gaitReport: report.Report, index: int, DATA_PATH: str, figures_path: str,
                 type_: str, trials: List[str], nds) -> int:
     """Analyse the trials of a measurement type and add its pages to the report.
 
     Returns the number of pages added.
     """
-    gaitReport.add_analysisSection(f"{type_} ({len(trials)} essai(s))")
+    gaitReport.add_analysisSection(f"{type_} ({len(trials)} trial(s))")
     analysisInstance = analysis.makeAnalysis(DATA_PATH, trials, eventType="Gait")
     export = dict(OUT_PATH=figures_path, exportPng=True, outputName=type_, show=False)
     # kinetic cycles = cycles with a foot on a force plate (Left-FP / Right-FP events of the fitting)
@@ -247,9 +283,14 @@ def _run(args) -> int:
     LOGGER.logger.info("------------QTM - pyCGM2 CGM Processing---------------")
     LOGGER.logger.info(f"session folder: {sessionFolder}")
 
+    if not (sessionFolder / sessionFilename).is_file():
+        LOGGER.logger.error(f"{sessionFilename} not found in the session folder - {GENERATE_SESSION_ADVICE}")
+        return 1
     sessionXML = files.readXml(DATA_PATH, sessionFilename)
     LOGGER.logger.info(f"----> {_text(sessionXML.Subsession, 'CGM2_Model')} <------")
     if not check_paths(sessionFolder, sessionXML, _text(sessionXML.Subsession, "CGM2_Model")):
+        return 1
+    if not check_c3d_files(sessionFolder, sessionXML):
         return 1
     detectAnomaly = False
 
@@ -263,9 +304,11 @@ def _run(args) -> int:
             btkTools.smartWriter(acq, DATA_PATH + filename)
         LOGGER.logger.info(f"[{filename}] {added} QTM event(s) converted")
 
-    createReport = utils.toBool(_text(sessionXML.Subsession, "Create_PDF_report") or "True")
+    # "Create PDF report": same field in the sessions made before "Create Word report"
+    createReport = utils.toBool(_text(sessionXML.Subsession, "Create_Word_report")
+                                or _text(sessionXML.Subsession, "Create_PDF_report") or "True")
     if not createReport:
-        LOGGER.logger.info("report not requested (session field 'Create PDF report')")
+        LOGGER.logger.info("Word report not requested (session field 'Create Word report')")
         return 0
 
     nds = normative_dataset(sessionXML, getattr(args, "normative", None))
@@ -286,13 +329,20 @@ def _run(args) -> int:
         reportedTypes.append(type_)
 
     if reportedTypes:
-        template = getattr(args, "template", None) or DEFAULT_TEMPLATE
+        template = find_template(sessionFolder, sessionXML, getattr(args, "template", None))
+        if template is None:
+            detectAnomaly = True
+            name = getattr(args, "template", None) or _text(sessionXML.Subsession, "Report_template")
+            searched = ", ".join(str(f) for f in template_folders(sessionFolder))
+            LOGGER.logger.error(f"Word template [{name}] not found (searched in: {searched}) - default template used")
+            template = DEFAULT_TEMPLATE
+        LOGGER.logger.info(f"Word template: {template}")
         infos = report_infos(sessionXML, reportedTypes, dynamicMeasurements)
         gaitReport.generateWord(template, DATA_PATH, figures_path, processedInfos=infos)
         shutil.rmtree(DATA_PATH + FIGURES_DIRNAME, ignore_errors=True)  # figures of this report only
         shutil.copytree(figures_path, DATA_PATH + FIGURES_DIRNAME)
         docx = DATA_PATH + "gaitReport.docx"
-        LOGGER.logger.info(f"Word report: {docx} (template {os.path.basename(template)})")
+        LOGGER.logger.info(f"Word report: {docx}")
         if not getattr(args, "no_open", False):
             os.startfile(docx)
     else:
@@ -317,7 +367,10 @@ def add_arguments(parser: argparse.ArgumentParser):
     parser.add_argument("--normative", default=None,
                         help="normative dataset as file:modality (default: from the session), "
                              "e.g. Schwartz2008:Free")
-    parser.add_argument("--template", default=None, help="docx template of the report")
+    parser.add_argument("--template", default=None,
+                        help="docx template of the report, full path or file name of the Templates "
+                             "folder of the QTM project or of pyCGM2 (default: 'Report template' "
+                             "field of the session)")
     parser.add_argument("--no-open", dest="no_open", action="store_true",
                         help="do not open the report in Word")
 

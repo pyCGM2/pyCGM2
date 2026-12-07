@@ -30,7 +30,7 @@ Types:
 
   Subsession:
     CGM2 - Session:
-      Fields: [Test condition, Test operator, Prothesis_Orthosis, Personal aid, Create PDF report, CGM2 Model, Check Events In Mokka, Anomaly Exception]
+      Fields: [Test condition, Test operator, Prothesis_Orthosis, Personal aid, Create Word report, Report template, CGM2 Model]
       Measurements: [Static - CGM2, Left Knee Calibration - CGM2, Right Knee Calibration - CGM2, Gait - CGM2]
       Analyses: [CGM2 Full workflow, Generate Session, CGM2 Modelling, CGM2 Processing]
       Directory pattern: $Creation date
@@ -418,18 +418,17 @@ Fields:
     Values: [unspecified, Video, No]
     Default: unspecified
     Inherit: Copy
-  Create PDF report:
+  # No: CGM2 Processing converts the gait events but makes no Word report (e.g. report made
+  # with the report generator of QTM)
+  Create Word report:
     Type: Boolean
     Default: True
     Hidden: No
-  Check Events In Mokka:
-    Type: Boolean
-    Default: True
-    Hidden: No
-  Anomaly Exception:
-    Type: Boolean
-    Default: True
-    Hidden: Yes
+  # Word template of the report: file of the Templates folder of the project or of
+  # pyCGM2/Settings/templates (e.g. gaitreport_Nantes.docxtpl), or full path
+  Report template:
+    Type: String
+    Default: gaitreport_EN.docxtpl
   Moment Projection:
     Type: Enum
     Values: [Default, Distal, Proximal, JCS]

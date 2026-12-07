@@ -14,6 +14,11 @@ expected = [
     # Nexus pipeline templates used by pyCGM2-generate_pyCGM2_Nexus
     os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "vicon", "pyCGM2-CGM23-Pipeline.tpl"),
     os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "vicon", "pyCGM2-FLOW -CGM23-Pipeline.tpl"),
+    # Word templates of the QTM CGM2 Processing
+    os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "templates", "gaitreport_EN.docxtpl"),
+    os.path.join(pyCGM2.PYCGM2_SETTINGS_FOLDER, "templates", "gaitreport_Nantes.docxtpl"),
+    # QTM menu, added in QTM by the user (Project Options > Miscellaneous > Scripting)
+    os.path.join(os.path.dirname(pyCGM2.__file__), "Apps", "QtmApps", "qtm-scripting", "pycgm2-scripting.py"),
 ]
 
 missing = [f for f in expected if not os.path.isfile(f)]

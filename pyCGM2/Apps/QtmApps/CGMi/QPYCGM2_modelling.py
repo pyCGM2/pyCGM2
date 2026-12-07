@@ -34,6 +34,9 @@ warnings.simplefilter(action='ignore', category=FutureWarning)
 
 LOG_FILENAME = "pyCGM2-QTM-CGM2-Modelling.log"
 OPENSIM_LOG_FILENAME = "pyCGM2-QTM-CGM2-Modelling-opensim.log"
+GENERATE_SESSION_ADVICE = ("check that the session was generated: run the 'Generate Session' analysis "
+                           "(or 'CGM2 Full workflow') of the QTM Processing, which exports session.xml "
+                           "and the c3d files of the session")
 
 
 def main(args=None) -> int:
@@ -75,9 +78,14 @@ def _run(args) -> int:
     LOGGER.logger.info("------------QTM - pyCGM2 Modelling---------------")
     LOGGER.logger.info(f"session folder: {sessionFolder}")
 
+    if not (sessionFolder / sessionFilename).is_file():
+        LOGGER.logger.error(f"{sessionFilename} not found in the session folder - {GENERATE_SESSION_ADVICE}")
+        return 1
     session = QtmCgmSession(sessionFolder, sessionFilename)
     LOGGER.logger.info(f"----> {session.model_name} <------")
     if not check_paths(sessionFolder, session.xml, session.model_name):
+        return 1
+    if not check_c3d_files(sessionFolder, session.xml):
         return 1
     if not session.spec.knee_calibration and (qtmTools.findKneeCalibration(session.xml, "Left") is not None
                                               or qtmTools.findKneeCalibration(session.xml, "Right") is not None):
@@ -111,6 +119,19 @@ def _run(args) -> int:
     else:
         LOGGER.logger.info("workflow return with no detected anomalies")
     return 1 if detectAnomaly else 0
+
+
+def check_c3d_files(sessionFolder, sessionXML) -> bool:
+    """False (error logged) if a c3d file of session.xml is missing (session not generated)."""
+    measurements = [qtmTools.findStatic(sessionXML), *qtmTools.findDynamic(sessionXML),
+                    qtmTools.findKneeCalibration(sessionXML, "Left"),
+                    qtmTools.findKneeCalibration(sessionXML, "Right")]
+    filenames = [qtmTools.getFilename(m) for m in measurements if m is not None]
+    missing = [f for f in filenames if not os.path.isfile(long_path(Path(sessionFolder) / f))]
+    if missing:
+        LOGGER.logger.error(f"c3d file(s) not found: {', '.join(missing)} - {GENERATE_SESSION_ADVICE}")
+        return False
+    return True
 
 
 def check_paths(sessionFolder, sessionXML, model_name) -> bool:
