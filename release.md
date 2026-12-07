@@ -1,4 +1,63 @@
 # pyCGM2 — Release Note  
+**Version:** 5.0 (Release Candidate 2)  
+**Date:** December 2026  
+
+---
+
+## Overview
+
+This release candidate brings the Qualisys Track Manager (QTM) workflow up to date:
+a pyCGM2 menu inside QTM, a rewritten CGM modelling and a Word report for the QTM Processing.
+Everything listed for 5.0rc1 below still applies.
+
+Installation: `conda install -c pyCGM2/label/rc -c opensim-org -c conda-forge pycgm2`
+
+---
+
+## 🔧 NEW FEATURES
+
+- **pyCGM2 menu in QTM**  
+  `Apps/QtmApps/qtm-scripting/pycgm2-scripting.py` (added in QTM: Project Options >
+  Miscellaneous > Scripting): gap filling (Kalman, Gloersen, rigid body), gait events
+  (Zeni, O'Connor, IntellEvent) and session overview, without `session.xml`.
+- **QTM Processing: Word report**  
+  Built from a docx template (`Settings/templates/gaitreport_EN.docxtpl`, English report),
+  with figures per measurement type.
+- **Qualisys CGM2 workflow**  
+  `ressources/qualisys_CGM2_workflow` (git subtree of github.com/pyCGM2/qualisys_CGM2_workflow):
+  AIM models, marker set, QTM project settings and `.bat` templates. Not part of the conda package.
+- **Anomaly**: new `MarkerGapDetectionProcedure`.
+- **OpenSim log**: OpenSim messages written to a log reset at each run; a summary and the
+  distinct warnings and errors are reported in the pyCGM2 log (and in the QTM Messages window).
+
+---
+
+## ✅ IMPROVEMENTS
+
+- QTM CGM modelling rewritten on `CGMi/cgmRunner` (one registry of the CGM versions,
+  IK weights used, anomalies checked on all trials), with a session check.
+- `pyCGM2 QTM CGM Modelling/Processing`: `--session-path` (default: current folder),
+  exit code 1 on anomaly or failure (read by the QTM `.bat` files).
+- pyCGM2 log lines shown in the QTM Messages window; Windows long paths handled.
+- Unlabelled IK target markers reported as debug messages instead of warnings.
+
+---
+
+## 🐞 FIXES
+
+- CGM2.4+: segment motion optimization called removed methods (CGM2.6 functional knee
+  calibration crashed).
+- QTM blocked on the CGM2.3+ modelling.
+- QTM events converted without duplicates nor one-frame shift.
+- QTM force plate assignment: Invalid/None mapped to X, fewer than 5 plates supported.
+- Flow: the mek h5 file is released before being copied to the server.
+- `pyCGM2.Report.report` no longer imports the companion package (the QTM Processing
+  and the flow report failed on an installation without companion).
+
+---
+---
+
+# pyCGM2 — Release Note  
 **Version:** 5.0 (Release Candidate 1)  
 **Date:** November 2026  
 

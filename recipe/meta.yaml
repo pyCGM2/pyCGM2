@@ -59,6 +59,9 @@ test:
     - pyCGM2.Lib.analysis
     - pyCGM2.Lib.eventDetector
     - pyCGM2.Report.normativeDatasets
+    - pyCGM2.Report.report
+    - pyCGM2.Apps.QtmApps.CGMi.QPYCGM2_modelling
+    - pyCGM2.Apps.QtmApps.CGMi.QPYCGM2_processing
   # run_test.py checks the embedded data and settings files
 
 about:

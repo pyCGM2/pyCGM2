@@ -5,7 +5,6 @@ import numpy as np
 
 import pyCGM2; LOGGER = pyCGM2.LOGGER
 from pyCGM2.Utils import files
-import companion
 
 from jinja2 import Environment, PackageLoader, select_autoescape,FileSystemLoader
 from dataclasses import dataclass
