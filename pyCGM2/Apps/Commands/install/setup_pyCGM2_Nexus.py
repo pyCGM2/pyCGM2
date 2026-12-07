@@ -25,6 +25,8 @@ def find_latest_nexus_sdk():
 
     program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
     vicon_dir = Path(program_files) / "Vicon"
+    if not vicon_dir.is_dir():
+        return None
 
     nexus_versions = []
     for child in vicon_dir.iterdir():
