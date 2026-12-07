@@ -376,10 +376,12 @@
                   
   <section id="apps">
 <span id="apps-ref"></span><h1>Apps<a class="headerlink" href="#apps" title="Link to this heading">#</a></h1>
-<section id="the-command-pycgm2-exe">
-<h2>The command pycgm2.exe<a class="headerlink" href="#the-command-pycgm2-exe" title="Link to this heading">#</a></h2>
-<p>A single executable ‘pyCGM2.exe’ rules out the package.</p>
-<p>The ‘pyCGM2.exe’ commands proposes 3 subcommands</p>
+<section id="the-command-pycgm2">
+<h2>The command pyCGM2<a class="headerlink" href="#the-command-pycgm2" title="Link to this heading">#</a></h2>
+<p>A single command, <code class="docutils literal notranslate"><span class="pre">pyCGM2</span></code>, gives access to all the applications of the package.
+It is installed with the conda package (see <span class="xref std std-ref">installation_ref</span>) and is run from
+the activated pyCGM2 environment.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">pyCGM2</span></code> command proposes 4 sub-commands:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
 <col style="width: 25.0%" />
@@ -398,11 +400,17 @@
 <td><p><a class="reference internal" href="nexus.html#nexus-section"><span class="std std-ref">subcommand to call Vicon Nexus commands</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>QTM</p></td>
-<td><p><a class="reference internal" href="qtm.html#qtm-section"><span class="std std-ref">subcommand to call QTM Nexus commands</span></a></p></td>
+<td><p><a class="reference internal" href="qtm.html#qtm-section"><span class="std std-ref">subcommand to call Qualisys Track Manager (QTM) commands</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>FLOW</p></td>
+<td><p><span class="xref std std-ref">subcommand to run the flow pipeline (edit, import, prepare, populate, report)</span></p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>Two other commands set up the Vicon Nexus integration:
+<code class="docutils literal notranslate"><span class="pre">pyCGM2-setup_NexusPackages</span></code> and <code class="docutils literal notranslate"><span class="pre">pyCGM2-generate_pyCGM2_Nexus</span></code>
+(see <span class="xref std std-ref">installation_nexus</span>).</p>
 <div class="toctree-wrapper compound">
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">sub-commands:</span></p>
 <ul>
@@ -461,7 +469,7 @@
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-command-pycgm2-exe">The command pycgm2.exe</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-command-pycgm2">The command pyCGM2</a></li>
 </ul>
   </nav></div>
 
