@@ -106,6 +106,31 @@ The procedure to build and publish the conda package is described in [RELEASING.
 
 ---
 
+## 📚 Building the documentation
+
+The [online documentation](https://pycgm2.github.io/pyCGM2/) is rebuilt automatically at each
+push on `Master`. To build it yourself, you need a clone of the repository and the development
+environment above (`environment.yml` already contains Sphinx and its extensions).
+
+From the repository folder, with the `pycgm310` environment activated:
+
+```bash
+sphinx-build -b html docs/source docs/_build/html
+```
+
+Then open `docs/_build/html/index.html` in your browser.
+
+- The API pages (`docs/source/**/generated/`) are generated at each build from the docstrings
+  of the code; they are not tracked by git.
+- Sphinx imports pyCGM2 to read its docstrings: the code of the clone is documented, not the
+  installed conda package.
+- **Windows path length:** the generated pages have long file names. If the build fails with
+  `FileNotFoundError` or "path too long" errors, clone the repository in a short folder
+  (e.g. `C:\dev\pyCGM2`), or write the output elsewhere:
+  `sphinx-build -b html docs/source C:\docs-pycgm2`.
+
+---
+
 ## 📣 Contributions & Issues
 
 We welcome contributions, bug reports, and feature suggestions!  
