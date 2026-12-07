@@ -82,6 +82,9 @@ html_logo = '_static/pyCGM2-logo2.png'
 
 # 
 autosectionlabel_prefix_document = True
+# the argparse pages (Apps) and the release notes repeat the same section titles
+# ("named arguments", "Overview"...): their automatic labels are never referenced
+suppress_warnings = ["autosectionlabel.*"]
 
 # modules not available when building the documentation (proprietary or optional packages).
 autodoc_mock_imports = ["viconnexusapi", "ViconNexus", "moveck", "qtm", "companion"]

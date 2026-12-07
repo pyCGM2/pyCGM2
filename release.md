@@ -55,7 +55,6 @@ Installation: `conda install -c pyCGM2/label/rc -c opensim-org -c conda-forge py
   and the flow report failed on an installation without companion).
 
 ---
----
 
 # pyCGM2 — Release Note  
 **Version:** 5.0 (Release Candidate 1)  
@@ -159,7 +158,6 @@ modules.
 Please report bugs or suggest improvements via the [GitHub issue tracker](https://github.com/pyCGM2/pyCGM2/issues).  
 You can also contact: **fabien.leboeuf@gmail.com**
 
----
 ---
 
 # pyCGM2 — Release Note  
@@ -272,5 +270,3 @@ This release introduces major improvements to the pipeline structure, setup proc
 
 Please report bugs or suggest improvements via the [GitHub issue tracker](https://github.com/pyCGM2/pyCGM2/issues).  
 You can also contact: **fabien.leboeuf@gmail.com**
-
----
