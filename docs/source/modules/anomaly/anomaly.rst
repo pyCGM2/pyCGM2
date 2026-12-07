@@ -48,4 +48,5 @@ DetectionProcedures
    ForcePlateAnomalyProcedure
    GaitEventAnomalyProcedure
    MarkerAnomalyDetectionRollingProcedure
+   MarkerGapDetectionProcedure
    MarkerPresenceDetectionProcedure

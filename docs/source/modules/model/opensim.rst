@@ -126,6 +126,19 @@ Kalman kinematic fitting
 
    KalmanInverseKinematicXmlCgmProcedure
 
+OpenSim log
+-----------
+
+.. currentmodule:: pyCGM2.Model.Opensim.opensimLog
+
+.. autosummary::
+   :toctree: generated
+   :template: function.rst
+
+   opensim_log
+   read_opensim_log
+   report_opensim_log
+
 Legacy OpenSim filters
 ----------------------
 
