@@ -30,9 +30,9 @@ Types:
 
   Subsession:
     CGM2 - Session:
-      Fields: [Test condition, Test operator, Prothesis_Orthosis, Personal aid, Create PDF report, CGM2 Model, Check Events In Mokka, Anomaly Exception]
+      Fields: [Test condition, Test operator, Prothesis_Orthosis, Personal aid, Create Word report, Report template, CGM2 Model]
       Measurements: [Static - CGM2, Left Knee Calibration - CGM2, Right Knee Calibration - CGM2, Gait - CGM2]
-      Analyses: [Generate Session, Gait Events -Optional-, CGM2 Modelling, CGM2 Processing]
+      Analyses: [CGM2 Full workflow, Generate Session, CGM2 Modelling, CGM2 Processing]
       Directory pattern: $Creation date
       Display order: [CGM2 Model]
       Shoes: Barefoot
@@ -87,28 +87,23 @@ Analyses:
     Template: Templates\template_xml.php
     Output file: sessionConfig.yaml
 
-  Gait Events -Optional-:
-    Type: External program
-    Program display name: Command Prompt
-    Export session: Yes
-    Arguments: [/C $TemplateDirectory$\pyCGM2-event.bat]
- 
   CGM2 Modelling:
     Type: External program
     Program display name: Command Prompt
     Export session: Yes
-    Arguments: [/C $TemplateDirectory$\pyCGM2-modelling.bat]
+    Arguments: [/C, $TemplateDirectory$\pyCGM2-modelling.bat]
 
   CGM2 Processing:
     Type: External program
     Program display name: Command Prompt
     Export session: Yes
-    Arguments: [/C $TemplateDirectory$\pyCGM2-processing.bat]
+    Arguments: [/C, $TemplateDirectory$\pyCGM2-processing.bat]
 
 
-  #CGM2 FULL WORKFLOW:
-  #  Type: Compound
-  #  Components: [Generate Session, Gait Events Optional,CGM2 Modelling,CGM2 Processing]
+  # gait events: pyCGM2 menu of QTM (scripting), saved in the .qtm before this workflow
+  CGM2 Full workflow:
+    Type: Compound
+    Components: [Generate Session, CGM2 Modelling, CGM2 Processing]
 
   
   
@@ -423,18 +418,17 @@ Fields:
     Values: [unspecified, Video, No]
     Default: unspecified
     Inherit: Copy
-  Create PDF report:
+  # No: CGM2 Processing converts the gait events but makes no Word report (e.g. report made
+  # with the report generator of QTM)
+  Create Word report:
     Type: Boolean
     Default: True
     Hidden: No
-  Check Events In Mokka:
-    Type: Boolean
-    Default: True
-    Hidden: No
-  Anomaly Exception:
-    Type: Boolean
-    Default: True
-    Hidden: Yes
+  # Word template of the report: file of the Templates folder of the project or of
+  # pyCGM2/Settings/templates (e.g. gaitreport_Nantes.docxtpl), or full path
+  Report template:
+    Type: String
+    Default: gaitreport_EN.docxtpl
   Moment Projection:
     Type: Enum
     Values: [Default, Distal, Proximal, JCS]
