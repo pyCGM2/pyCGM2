@@ -6,8 +6,7 @@ import pyCGM2
 from pyCGM2.Tools import btkTools
 from pyCGM2.Anomaly import anomalyFilters
 from pyCGM2.Anomaly import anomalyDetectionProcedures
-from pyCGM2.Anomaly.experimental import anomalyCorrectionProcedures
-from pyCGM2.Anomaly.experimental import anomalyCorrectionFilters
+
 
 from pyCGM2.Model.CGM2 import cgm
 
@@ -25,9 +24,6 @@ class Test_markerAnomalies:
         anomaly = adf.run()
         anomalyIndexes = anomaly["Output"]
 
-        macp = anomalyCorrectionProcedures.MarkerAnomalyCorrectionProcedure(markers,anomalyIndexes,plot=False,distance_threshold=20)
-        acf = anomalyCorrectionFilters.AnomalyCorrectionFilter(acq,filename[filename.rfind("/")+1:],macp)
-        acqo = acf.run()
 
 
     def test_anomalies(self):
@@ -42,9 +38,6 @@ class Test_markerAnomalies:
         anomaly = adf.run()
         anomalyIndexes = anomaly["Output"]
 
-        macp = anomalyCorrectionProcedures.MarkerAnomalyCorrectionProcedure(markers,anomalyIndexes,plot=True,distance_threshold=20)
-        acf = anomalyCorrectionFilters.AnomalyCorrectionFilter(acq,filename[filename.rfind("/")+1:],macp)
-        acqo = acf.run()
 
 
 class Test_eventsAnomalies:

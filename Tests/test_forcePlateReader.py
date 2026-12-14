@@ -6,7 +6,6 @@ import pytest
 import pandas as pd
 import btk
 import numpy as np
-from streamlit import dataframe
 from pyCGM2.Tools import btkTools
 import pyCGM2
 
