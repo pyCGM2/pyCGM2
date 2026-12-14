@@ -5,6 +5,11 @@
 | License       | [![License: CC BY-SA 4.0](https://licensebuttons.net/l/by-sa/4.0/80x15.png)](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Conda package | [![Anaconda version](https://anaconda.org/pyCGM2/pycgm2/badges/version.svg)](https://anaconda.org/pyCGM2/pycgm2) |
 | Documentation | [![Documentation](https://github.com/pyCGM2/pyCGM2/actions/workflows/deploy_documentation.yml/badge.svg)](https://pycgm2.github.io/pyCGM2/) |
+| platforms | [![Anaconda-Server Badge](https://anaconda.org/pycgm2/pycgm2/badges/platforms.svg)](https://anaconda.org/pycgm2/pycgm2) |
+| Download | [![Anaconda-Server Badge](https://anaconda.org/pycgm2/pycgm2/badges/downloads.svg)](https://anaconda.org/pycgm2/pycgm2) |
+| Documentation | |
+
+
 
 `pyCGM2` is an open-source Python library for gait analysis based on the **Conventional Gait Model (CGM)**.  
 It is designed for both research and clinical use, with a particular focus on compatibility with **Vicon Nexus**, **Qualisys Track Manager (QTM)**, **OpenSim**, and **IMU-based** workflows.
