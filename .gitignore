@@ -126,3 +126,5 @@ build_artifacts
 commandExample
 # flow template, distributed separately (see pyCGM2.flow.flowFilters.findFlowTemplate)
 pyCGM2/Settings/templates/cgm#i-settings.tpl
+
+docs/superpowers
