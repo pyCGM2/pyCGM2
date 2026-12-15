@@ -18,9 +18,11 @@ try:
 except Exception:  # pragma: no cover
     HAS_MOVECK = False
 
-needs_moveck = pytest.mark.skipif(not HAS_MOVECK, reason="moveck not available")
-
 SAMPLE_H5 = Path(__file__).resolve().parents[1] / "Data" / "019110886-storage.h5"
+
+# the sample store is gitignored: skip (not error) when it is absent
+needs_moveck = pytest.mark.skipif(not HAS_MOVECK or not SAMPLE_H5.exists(),
+                                  reason="moveck or the sample store not available")
 
 
 class FakeAttr:
@@ -305,6 +307,63 @@ def test_filter_on_fake_group(tmp_path):
         mekJointPatterns.JointPatternFilter(mekJointPatterns.XlsJointPatternProcedure(xls), FakeGroup()).getValues()
 
 
+def test_lowercase_true_criterion_matches(tmp_path):
+    xls = _writeRules(tmp_path / "rules.xlsx",
+                      [_rule(1, "CYCLE", "threshold", "10,greater,50"),   # 90 of 101 > 10 -> "True"
+                       _rule(2, "CYCLE", "threshold", "90,greater,50")],  # 10 of 101 > 90 -> "False"
+                      [[1, "p", "j", "Left", None, "a", "#1[true]", None, None],
+                       [2, "p", "j", "Left", None, "b", "#2[false]", None, None],
+                       [3, "p", "j", "Left", None, "c", "(#1[true]|#2[true],1)", None, None],
+                       [4, "p", "j", "Left", None, "d", "#1[false]", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    values = proc.detectValue(_conditionGroup())
+    assert list(values["ValueStatus"]) == ["True", "False"]
+    assert list(proc.detectPattern()["Success"]) == ["TRUE", "TRUE", "TRUE", "FALSE"]
+
+
+def test_partial_primary(tmp_path):
+    xls = _writeRules(tmp_path / "rules.xlsx", [_rule(1, "ST", "max"), _rule(2, "ST", "min")],
+                      [[1, "p", "j", "Left", None, "a", "#1[normal]+(#2[increase],1)", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    proc.detectValue(_conditionGroup())
+    assert list(proc.detectPattern()["Success"]) == ["partial-primary"]
+
+
+def test_missing_criteria_lists_NA_ids(tmp_path):
+    xls = _writeRules(tmp_path / "rules.xlsx",
+                      [_rule(1, "ST", "max"),
+                       _rule(12, "ST", "min", domain="Kinetics", variable="LKneeMoment"),  # absent -> NA
+                       _rule(3, "ST", "max", domain="Kinetics", variable="LHipPower")],    # absent -> NA
+                      [[1, "p", "j", "Left", None, "a", "#1[normal]", None, None],
+                       [2, "p", "j", "Left", None, "b", "#1[normal]+(#3[normal]|#12[increase],1)", None, None],
+                       [3, "p", "j", "Left", None, "c", "#12[decrease]+#3[normal]", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    proc.detectValue(_conditionGroup())
+    patterns = proc.detectPattern()
+    assert list(patterns["MissingCriteria"]) == ["", "3,12", "3,12"]
+    assert list(patterns["Success"]) == ["TRUE", "partial-primary", "FALSE"]  # success logic unchanged
+
+
+@pytest.mark.parametrize("column", ["Plan", "derivate"])
+def test_blank_plan_or_derivate_gives_NA(tmp_path, column):
+    good = _rule(1, "ST", "max")
+    bad = _rule(2, "ST", "max")
+    bad[DATA_COLUMNS.index(column)] = None
+    xls = _writeRules(tmp_path / "rules.xlsx", [good, bad],
+                      [[1, "p", "j", "Left", None, "a", "#2[normal]", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    values = proc.detectValue(_conditionGroup())
+    assert values["Value"][0] == 60
+    assert values["Value"][1] == "NA" and values["ValueStatus"][1] == "NA"
+    patterns = proc.detectPattern()
+    assert list(patterns["Success"]) == ["FALSE"] and list(patterns["MissingCriteria"]) == ["2"]
+
+
+def test_filterSuccess_keeps_success_values():
+    df = pd.DataFrame({"Success": ["TRUE", "FALSE", "partial-primary", "partial-secondary", "NA"]})
+    assert list(mekJointPatterns.filterSuccess(df)["Success"]) == ["TRUE", "partial-primary", "partial-secondary"]
+
+
 # ---------------------------------------------------------------- sample store
 
 @pytest.fixture(scope="module")
@@ -400,7 +459,7 @@ def test_mean_mode_matches_old_module_on_sample(storage_group):
         assert new["ValueStatus"][i] == old["ValueStatus"][i] or old["ValueStatus"][i] is None, row["Id"]
         compared += 1
     print("old-module comparison: %i rows compared" % compared)
-    assert compared >= 30
+    assert compared == 39  # every non-threshold, non-DS2 row: none skipped
 
 
 class _HideKinetics:
@@ -431,6 +490,23 @@ def test_missing_variable_gives_NA_and_patterns_still_run(storage_group):
     assert len(kinetics) > 0 and (kinetics["Value"] == "NA").all() and (kinetics["ValueStatus"] == "NA").all()
     patterns = filt.getPatterns()
     assert len(patterns) == 84 and set(patterns["Success"]) <= SUCCESS
+    kineticIds = set(kinetics["Id"])
+    for _, row in patterns.iterrows():
+        primaries, secondaries = mekJointPatterns.JointPatternFilter.interpretCriteria(row["Criteria"])
+        ids = {c["ide"] for c in primaries} | {c["ide"] for s in secondaries for c in s["case"]}
+        expected = ",".join(str(i) for i in sorted(ids & kineticIds))
+        assert row["MissingCriteria"] == expected, row["Id"]
+    assert (patterns["MissingCriteria"] != "").any()
+
+
+@needs_moveck
+def test_lowercase_true_criterion_on_sample(storage_group):
+    proc = mekJointPatterns.XlsJointPatternProcedure(RULES)
+    values = proc.detectValue(storage_group("Session 1/Analysis 1/Condition1"))
+    assert values.loc[values["Id"] == 23, "ValueStatus"].iloc[0] == "True"   # precondition
+    patterns = proc.detectPattern()
+    row = patterns[patterns["Id"] == 28].iloc[0]
+    assert row["Criteria"] == "#23[true]" and row["Success"] == "TRUE"
 
 
 @needs_moveck
@@ -497,3 +573,35 @@ def test_lib_jointPatterns_unknown_reference_raises():
     from pyCGM2.Lib.mek import jointPatterns as libJp
     with pytest.raises(FileNotFoundError, match="Nope"):
         libJp.jointPatterns(str(SAMPLE_H5), reference="Nope")
+
+
+@needs_moveck
+def test_lib_jointPatterns_invalid_curve_raises_without_condition():
+    from pyCGM2.Lib.mek import jointPatterns as libJp
+    with pytest.raises(ValueError, match="curve"):
+        libJp.jointPatterns(str(SAMPLE_H5), curve="perCycle", conditions=["X"])
+
+
+@needs_moveck
+def test_lib_jointPatterns_no_condition_gives_frames_with_columns():
+    from pyCGM2.Lib.mek import jointPatterns as libJp
+    values, patterns = libJp.jointPatterns(str(SAMPLE_H5), analysisId=99, ipp="x")
+    assert values.empty and patterns.empty
+    for col in ("Id", "Value", "ValueStatus", "Ipp", "Session", "Analysis", "Condition"):
+        assert col in values.columns
+    for col in ("Id", "Criteria", "Success", "MissingCriteria", "Ipp", "Session", "Analysis", "Condition"):
+        assert col in patterns.columns
+    values, patterns = libJp.jointPatterns(str(SAMPLE_H5), conditions=["X"], curve="representative")
+    assert "Trial" in values.columns and "Ipp" not in values.columns
+
+
+@needs_moveck
+def test_lib_jointPatterns_filter_and_independent_outputs():
+    from pyCGM2.Lib.mek import jointPatterns as libJp
+    values, patterns = libJp.jointPatterns(str(SAMPLE_H5), filterTrue=True)
+    assert set(patterns["Success"]) <= set(mekJointPatterns.SUCCESS_VALUES) and len(patterns) > 0
+    assert len(values) == len(pd.ExcelFile(RULES).parse("data")) * 4
+    # per-condition values differ (no shared procedure state)
+    s1 = values[values["Session"] == "Session 1"]["Value"].reset_index(drop=True)
+    s2 = values[values["Session"] == "Session 2"]["Value"].reset_index(drop=True)
+    assert not s1.equals(s2)

@@ -49,6 +49,20 @@ CURVES = ("mean", "representative")
 SUCCESS_VALUES = ("TRUE", "partial-primary", "partial-secondary")
 
 
+def filterSuccess(patterns: pd.DataFrame) -> pd.DataFrame:
+    """Keep the patterns whose ``Success`` is in `SUCCESS_VALUES` (i.e. not ``FALSE``).
+
+    Args:
+        patterns (pd.DataFrame): output of `XlsJointPatternProcedure.detectPattern`.
+    """
+    return patterns.loc[patterns["Success"].isin(SUCCESS_VALUES)]
+
+
+def _sameStatus(status, criterion: str) -> bool:
+    """Case-insensitive status comparison (the rules files write ``#23[true]`` for ``"True"``)."""
+    return str(status).lower() == str(criterion).lower()
+
+
 def _attr(attrs: dict, name: str) -> float:
     """Return an attribute as float; a missing attribute reads as 0."""
     if name not in attrs:
@@ -369,7 +383,22 @@ class XlsJointPatternProcedure(JointPatternProcedure):
     8. An empty window (e.g. a range ``a->b`` whose start is after its end) gives ``"NA"``
        (the old code raised or returned NaN).
     9. A non-finite numeric value (NaN samples in the window) gives ``"NA"`` and a warning
-       (the old code kept NaN, with a ``None`` status).
+       (the old code kept NaN, with a ``None`` status). A blank or non-integer ``derivate`` or
+       ``Plan`` cell also gives ``"NA"`` and a warning (the old code raised).
+    10. The criteria statuses are compared case-insensitively: the rules files write
+        ``#23[true]`` while a ``threshold``/``peak`` value status is ``"True"``. The old exact
+        comparison never matched, so the patterns 15, 16, 26, 28, 30, 31, 58, 59, 69, 71, 73
+        and 74 of Nieuwenhuys2017 could never be ``TRUE``: this changes the old results.
+    11. `detectPattern` adds a ``MissingCriteria`` column: the data ``Id`` (sorted, comma-separated,
+        e.g. ``"12,23"``) referenced by the pattern criteria (primary and secondary) whose
+        ``ValueStatus`` is ``"NA"``; ``""`` when none. It tells a ``FALSE``/``partial-*`` pattern
+        caused by a missing value from an absent one. ``Success`` is unchanged (an ``"NA"``
+        status never matches a criterion).
+
+    Mean mode averages the curves of ``Kinetics/Moments`` and ``Kinetics/Powers`` over all the
+    cycles of the condition, including those off the force plates (as ``Normalize`` stores them),
+    unlike the old ``Analysis.kineticStats`` built on the kinetic cycles only. Nieuwenhuys2017
+    has no ``Power`` rule.
 
     Args:
         xlsFile (str): path of the rules file.
@@ -419,7 +448,13 @@ class XlsJointPatternProcedure(JointPatternProcedure):
                 LOGGER.logger.warning("[pyCGM2] - row (%i): CyclePeriod [%s] unknown" % (index, cyclePeriod))
             return "NA"
 
-        derivate = int(row["derivate"])
+        try:
+            derivate = int(row["derivate"])
+            plan = int(row["Plan"])
+        except (TypeError, ValueError):
+            LOGGER.logger.warning("[pyCGM2] - row (%i): derivate [%s] or Plan [%s] is not an integer"
+                                  % (index, row["derivate"], row["Plan"]))
+            return "NA"
         if derivate == 0:
             dataArray = curve.values
         elif derivate == 1:
@@ -430,8 +465,7 @@ class XlsJointPatternProcedure(JointPatternProcedure):
             LOGGER.logger.warning("[pyCGM2] - row (%i): derivate [%i] unknown" % (index, derivate))
             return "NA"
 
-        plan = int(row["Plan"])
-        if plan >= dataArray.shape[1]:
+        if plan < 0 or plan >= dataArray.shape[1]:
             LOGGER.logger.warning("[pyCGM2] - row (%i): Plan [%i] out of range for [%s]" % (index, plan, variable))
             return "NA"
         values = dataArray[frames[0]:frames[1] + 1, plan]
@@ -521,7 +555,8 @@ class XlsJointPatternProcedure(JointPatternProcedure):
 
         Returns:
             pd.DataFrame: the ``patterns`` sheet plus ``Success`` (``TRUE``, ``FALSE``,
-            ``partial-primary`` or ``partial-secondary``).
+            ``partial-primary`` or ``partial-secondary``) and ``MissingCriteria`` (data ``Id``
+            of the criteria whose ``ValueStatus`` is ``"NA"``, e.g. ``"12,23"``, or ``""``).
 
         Raises:
             ValueError: If `detectValue` was not called, or a criteria ``Id`` is absent from the
@@ -531,6 +566,7 @@ class XlsJointPatternProcedure(JointPatternProcedure):
             raise ValueError("[pyCGM2] - call detectValue before detectPattern")
         xlsPatterns = self.m_xls.parse("patterns")
         xlsPatterns["Success"] = "NA"
+        xlsPatterns["MissingCriteria"] = ""
 
         for index in xlsPatterns.index:
             row = xlsPatterns.loc[index]
@@ -541,7 +577,7 @@ class XlsJointPatternProcedure(JointPatternProcedure):
             if primaries != []:
                 count = 0
                 for dict1It in primaries:
-                    if self._status(patternId, dict1It["ide"]) == dict1It["status"]:
+                    if _sameStatus(self._status(patternId, dict1It["ide"]), dict1It["status"]):
                         count += 1
                 flag1 = count == len(primaries)
 
@@ -550,7 +586,7 @@ class XlsJointPatternProcedure(JointPatternProcedure):
                 for it in secondaries:
                     count = 0
                     for dict2It in it["case"]:
-                        if self._status(patternId, dict2It["ide"]) == dict2It["status"]:
+                        if _sameStatus(self._status(patternId, dict2It["ide"]), dict2It["status"]):
                             count += 1
                     if count < it["score"]:
                         flag2 = False
@@ -569,6 +605,10 @@ class XlsJointPatternProcedure(JointPatternProcedure):
             else:
                 success = "FALSE"
             xlsPatterns.at[index, "Success"] = success
+
+            ides = {c["ide"] for c in primaries} | {c["ide"] for it in secondaries for c in it["case"]}
+            missing = sorted(i for i in ides if str(self._status(patternId, i)) == "NA")
+            xlsPatterns.at[index, "MissingCriteria"] = ",".join(str(i) for i in missing)
 
         self.patterns = xlsPatterns
         return self.patterns
@@ -642,4 +682,4 @@ class JointPatternFilter(object):
         dataframePattern = self.m_procedure.detectPattern()
         if not filter:
             return dataframePattern
-        return dataframePattern.loc[dataframePattern["Success"].isin(SUCCESS_VALUES)]
+        return filterSuccess(dataframePattern)
