@@ -330,10 +330,16 @@ def test_matchCycleSet_follows_reference_pairs():
 # Benedetti
 # ---------------------------------------------------------------------------
 HR4_LABELS = {"LHR4", "LTHR4", "RHR4", "RTHR4"}
+TAM123 = {side + "TAM%i" % n for side in "LR" for n in (1, 2, 3)}  # old code never appends them
+A5_LABELS = {side + name for side in "LR" for name in ("A5", "TA5")}  # old code tests the wrong value
 
 
 def _without_hr4(df):
     return df[~df.Label.isin(HR4_LABELS)].reset_index(drop=True)
+
+
+def _drop(df, labels):
+    return df[~df.Label.isin(labels)].reset_index(drop=True)
 
 
 def _same_values(new, old):
@@ -349,13 +355,19 @@ def _same_values(new, old):
 @pytest.mark.parametrize("condition", CONDITIONS)
 def test_benedetti_matches_old_module(storage_group, condition):
     group = storage_group(condition)
-    new = _without_hr4(mekDiscretePoints.BenedettiProcedure().detect(group))
-    old = _without_hr4(discretePointProcedures.BenedettiProcedure().detect(stubAnalysis(group)))
+    new = _drop(mekDiscretePoints.BenedettiProcedure().detect(group), HR4_LABELS | TAM123 | A5_LABELS)
+    old = discretePointProcedures.BenedettiProcedure().detect(stubAnalysis(group))
+    old = _drop(old, HR4_LABELS | A5_LABELS)
+    typo = old.VariableLabel.str.endswith("AnkleAngles") & old.Label.str[1:].eq("TK9")
+    old.loc[typo, "Label"] = old.loc[typo, "Label"].str[0] + "TA9"  # old label typo
     assert not new.empty
     assert len(new) == len(old)
+    # descriptions of the frame rows differ (old: value description), values and keys do not
     for column in ["VariableLabel", "EventContext", "Axis", "Label",
-                   "DiscretePointProcedure", "DiscretePointDescription", "Comment"]:
+                   "DiscretePointProcedure", "Comment"]:
         assert list(new[column]) == list(old[column]), column
+    isValueRow = ~new.Label.str[1:].str.startswith("T")
+    assert list(new.DiscretePointDescription[isValueRow]) == list(old.DiscretePointDescription[isValueRow])
     _same_values(new.Value, old.Value)
     assert list(new.columns) == mekDiscretePoints.COLUMNS
 
@@ -394,3 +406,60 @@ def test_benedetti_skips_side_without_moments():
 def test_benedetti_empty_group_returns_empty_frame():
     df = mekDiscretePoints.BenedettiProcedure().detect(FakeGroup(groups={"Normalize": FakeGroup()}))
     assert df.empty and list(df.columns) == mekDiscretePoints.COLUMNS
+
+
+@needs_moveck
+def test_benedetti_ankle_moment_frame_rows(storage_group):
+    group = storage_group(SESSION1)
+    df = mekDiscretePoints.BenedettiProcedure().detect(group)
+    for label in ["LAnkleMoment", "RAnkleMoment"]:
+        if mekLib.gatherCyclesByTrial(group, "Kinetics/Moments", label):
+            break
+    trial, cycle, values, stance = _first_cycle(group, "Kinetics/Moments", label)
+    side = label[0]
+    rows = df[(df.VariableLabel == label) & (df.Trial == trial) & (df.Cycle == cycle)]
+    # AM1 = min of column 0 over [0:stance), TAM1 its frame (the other frame rows likewise)
+    assert rows[rows.Label == side + "TAM1"].Value.item() == np.argmin(values[0:stance, 0])
+    assert rows[rows.Label == side + "TAM2"].Value.item() == np.argmax(values[0:stance, 0])
+    assert rows[rows.Label == side + "TAM3"].Value.item() == np.argmax(values[0:stance, 2])
+    assert rows[rows.Label == side + "TAM4"].Value.item() == np.argmin(values[0:stance, 2])
+    assert rows[rows.Label == side + "AM1"].Value.item() == pytest.approx(values[0:stance, 0].min())
+    assert list(rows.Label)[:4] == [side + "AM1", side + "TAM1", side + "AM2", side + "TAM2"]
+
+
+@needs_moveck
+@pytest.mark.parametrize("condition", CONDITIONS)
+def test_benedetti_frame_rows_have_frame_description(storage_group, condition):
+    df = mekDiscretePoints.BenedettiProcedure().detect(storage_group(condition))
+    frameRows = df[df.Label.str[1:].str.startswith("T")]
+    assert not frameRows.empty
+    assert frameRows.DiscretePointDescription.str.strip().str.startswith("frame of").all()
+    assert not df[~df.Label.isin(frameRows.Label)].DiscretePointDescription.str.startswith("frame of").any()
+    ankle = df[df.VariableLabel == "LAnkleAngles"]
+    assert "LTA9" in set(ankle.Label) and "LTK9" not in set(ankle.Label)
+
+
+@needs_moveck
+@pytest.mark.parametrize("condition", CONDITIONS)
+def test_benedetti_A5_tests_full_cycle_value(storage_group, condition):
+    from pyCGM2.Signal.detect_peaks import detect_peaks
+    group = storage_group(condition)
+    df = mekDiscretePoints.BenedettiProcedure().detect(group)
+    nPeaks = 0
+    for trial, cycle, v, attrs in mekLib.gatherCyclesByTrial(group, "Kinematics/Angles", "LAnkleAngles"):
+        stance = attrs["footOff"]
+        begin = stance - 10
+        values = v[:, 0]
+        expected = "NA"
+        indexes = detect_peaks(values[begin:101], valley=True).tolist()
+        for ind in indexes:
+            if values[begin + ind] < values[stance]:
+                expected = begin + ind
+                break
+        rows = df[(df.VariableLabel == "LAnkleAngles") & (df.Trial == trial) & (df.Cycle == cycle)]
+        got = rows[rows.Label == "LTA5"].Value.item()
+        assert got == expected
+        if expected != "NA":
+            nPeaks += 1
+            assert rows[rows.Label == "LA5"].Value.item() == pytest.approx(values[expected])
+    assert nPeaks > 0 or condition != SESSION1, "no A5 peak found on the sample cycles"

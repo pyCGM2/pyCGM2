@@ -459,7 +459,7 @@ class BenedettiProcedure(DiscretePointProcedure):
             comment = ""
             if indexes != []:
                 for ind in indexes:
-                    if values[ind] < toeOffValue:
+                    if values[beginFrame + ind] < toeOffValue:
                         frame = beginFrame + int(ind)
                         value = values[frame]
                         if frame < frameTO:
@@ -481,8 +481,8 @@ class BenedettiProcedure(DiscretePointProcedure):
         # 8 max inversion in stance
         _extremum(series, cs, pointLabel, context, "Y", ["A8", "TA8"],
                   ["max inversion in stance", "frame of max inversion in stance"], 1, "stance", np.max)
-        # 9 max eversion in swing (old code: the frame label is "TK9")
-        _extremum(series, cs, pointLabel, context, "Y", ["A9", "TK9"],
+        # 9 max eversion in swing
+        _extremum(series, cs, pointLabel, context, "Y", ["A9", "TA9"],
                   ["max eversion in swing", "frame of max eversion in swing"], 1, "swing", np.min)
         return pd.DataFrame(series)
 
@@ -568,15 +568,15 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueSecondMin = np.min(values[int(frameMax):stance, 0])
             frameSecondMin = int(frameMax) + np.argmin(values[int(frameMax):stance, 0])
 
-            desc = "first max flex moment"
-            _put(series, cs, i, pointLabel, context, "X", "KM1", valueFistMin, desc, commentFistMin)
-            _put(series, cs, i, pointLabel, context, "X", "TKM1", frameFistMin, desc, commentFistMin)
-            desc = "max extensor moment"
-            _put(series, cs, i, pointLabel, context, "X", "KM2", valueMax, desc)
-            _put(series, cs, i, pointLabel, context, "X", "TKM2", frameMax, desc)
-            desc = "second max flex moment"
-            _put(series, cs, i, pointLabel, context, "X", "KM3", valueSecondMin, desc)
-            _put(series, cs, i, pointLabel, context, "X", "TKM3", frameSecondMin, desc)
+            _put(series, cs, i, pointLabel, context, "X", "KM1", valueFistMin,
+                 "first max flex moment", commentFistMin)
+            _put(series, cs, i, pointLabel, context, "X", "TKM1", frameFistMin,
+                 "frame of first max flex moment", commentFistMin)
+            _put(series, cs, i, pointLabel, context, "X", "KM2", valueMax, "max extensor moment")
+            _put(series, cs, i, pointLabel, context, "X", "TKM2", frameMax, "frame of max ext moment")
+            _put(series, cs, i, pointLabel, context, "X", "KM3", valueSecondMin, "second max flex moment")
+            _put(series, cs, i, pointLabel, context, "X", "TKM3", frameSecondMin,
+                 "frame of second max flex moment")
 
         # 4 max adductor, 5- first max abd , 6- second max abd  moment
         # rule :
@@ -603,15 +603,15 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueSecondMax = np.max(values[int(frameFirstMax):int(stance), 1])
             frameSecondMax = int(frameFirstMax) + np.argmax(values[int(frameFirstMax):int(stance), 1])
 
-            desc = "max add moment"
-            _put(series, cs, i, pointLabel, context, "Y", "KM4", valueMin, desc, commentMin)
-            _put(series, cs, i, pointLabel, context, "Y", "TKM4", frameMin, desc, commentMin)
-            desc = "first max abd moment"
-            _put(series, cs, i, pointLabel, context, "Y", "KM5", valueFirstMax, desc)
-            _put(series, cs, i, pointLabel, context, "Y", "TKM5", frameFirstMax, desc)
-            desc = "second max abd moment"
-            _put(series, cs, i, pointLabel, context, "Y", "KM6", valueSecondMax, desc)
-            _put(series, cs, i, pointLabel, context, "Y", "TKM6", frameSecondMax, desc)
+            _put(series, cs, i, pointLabel, context, "Y", "KM4", valueMin, "max add moment", commentMin)
+            _put(series, cs, i, pointLabel, context, "Y", "TKM4", frameMin,
+                 "frame of max add moment", commentMin)
+            _put(series, cs, i, pointLabel, context, "Y", "KM5", valueFirstMax, "first max abd moment")
+            _put(series, cs, i, pointLabel, context, "Y", "TKM5", frameFirstMax,
+                 "frame of first max abd moment")
+            _put(series, cs, i, pointLabel, context, "Y", "KM6", valueSecondMax, "second max abd moment")
+            _put(series, cs, i, pointLabel, context, "Y", "TKM6", frameSecondMax,
+                 "frame of second max abd moment")
 
         # 7 max int, 8- max ext rotation moment
         for i in range(0, len(cs.values)):
@@ -623,12 +623,10 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueMax = np.max(values[0:stance, 2])
             frameMax = np.argmax(values[0:stance, 2])
 
-            desc = "max int rot moment"
-            _put(series, cs, i, pointLabel, context, "Z", "KM7", valueMin, desc)
-            _put(series, cs, i, pointLabel, context, "Z", "TKM7", frameMin, desc)
-            desc = "max ext rot moment"
-            _put(series, cs, i, pointLabel, context, "Z", "KM8", valueMax, desc)
-            _put(series, cs, i, pointLabel, context, "Z", "TKM8", frameMax, desc)
+            _put(series, cs, i, pointLabel, context, "Z", "KM7", valueMin, "max int rot moment")
+            _put(series, cs, i, pointLabel, context, "Z", "TKM7", frameMin, "frame of max int rot moment")
+            _put(series, cs, i, pointLabel, context, "Z", "KM8", valueMax, "max ext rot moment")
+            _put(series, cs, i, pointLabel, context, "Z", "TKM8", frameMax, "frame of max ext rot moment")
 
         return pd.DataFrame(series)
 
@@ -636,29 +634,34 @@ class BenedettiProcedure(DiscretePointProcedure):
         series = []
 
         # 1 max flex , 2 max ext moment
-        # (the old code builds the frame rows TAM1..TAM3 but never appends them)
+        # (the old code builds the frame rows TAM1..TAM3 but never appends them: they are here)
         for i in range(0, len(cs.values)):
             values = cs.values[i]
             stance = int(cs.stancePhase[i])
             valueMax = np.max(values[0:stance, 0])
+            frameMax = np.argmax(values[0:stance, 0])
             valueMin = np.min(values[0:stance, 0])
+            frameMin = np.argmin(values[0:stance, 0])
 
             _put(series, cs, i, pointLabel, context, "X", "AM1", valueMin, " max flex moment")
+            _put(series, cs, i, pointLabel, context, "X", "TAM1", frameMin, "frame of max flex moment")
             _put(series, cs, i, pointLabel, context, "X", "AM2", valueMax, " max ext moment")
+            _put(series, cs, i, pointLabel, context, "X", "TAM2", frameMax, "frame of max ext moment")
 
         # 4 max eversor, 5 max inv moment (column 2 under the axis "Y", as in the old code;
-        # of the frame rows only TAM4 is appended)
+        # the old code appends only TAM4 of the frame rows, they are all here)
         for i in range(0, len(cs.values)):
             values = cs.values[i]
             stance = int(cs.stancePhase[i])
             valueMax = np.max(values[0:stance, 2])
+            frameMax = np.argmax(values[0:stance, 2])
             valueMin = np.min(values[0:stance, 2])
             frameMin = np.argmin(values[0:stance, 2])
 
             _put(series, cs, i, pointLabel, context, "Y", "AM3", valueMax, " max ever moment")
+            _put(series, cs, i, pointLabel, context, "Y", "TAM3", frameMax, "frame of max ever moment")
             _put(series, cs, i, pointLabel, context, "Y", "AM4", valueMin, " max inv moment")
-            # (old: only this frame row is appended)
-            _put(series, cs, i, pointLabel, context, "Y", "TAM4", frameMin, " max inv moment")
+            _put(series, cs, i, pointLabel, context, "Y", "TAM4", frameMin, "frame of max inv moment")
 
         return pd.DataFrame(series)
 
