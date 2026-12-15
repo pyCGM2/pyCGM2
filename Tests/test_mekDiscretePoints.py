@@ -324,3 +324,73 @@ def test_matchCycleSet_follows_reference_pairs():
     assert (matched.trials, matched.cycles) == (["T.c3d"], [0])
     assert matched.stancePhase.dtype.kind == "i"
     assert mekDiscretePoints.buildCycleSet(fake, "Kinetics/Moments", "LKneeMoment", "Left") is None
+
+
+# ---------------------------------------------------------------------------
+# Benedetti
+# ---------------------------------------------------------------------------
+HR4_LABELS = {"LHR4", "LTHR4", "RHR4", "RTHR4"}
+
+
+def _without_hr4(df):
+    return df[~df.Label.isin(HR4_LABELS)].reset_index(drop=True)
+
+
+def _same_values(new, old):
+    """Compare two value columns (numbers, or the "NA" strings of the old code)."""
+    for a, b in zip(new, old):
+        if isinstance(a, str) or isinstance(b, str):
+            assert a == b
+        else:
+            assert np.allclose(a, b, equal_nan=True)
+
+
+@needs_moveck
+@pytest.mark.parametrize("condition", CONDITIONS)
+def test_benedetti_matches_old_module(storage_group, condition):
+    group = storage_group(condition)
+    new = _without_hr4(mekDiscretePoints.BenedettiProcedure().detect(group))
+    old = _without_hr4(discretePointProcedures.BenedettiProcedure().detect(stubAnalysis(group)))
+    assert not new.empty
+    assert len(new) == len(old)
+    for column in ["VariableLabel", "EventContext", "Axis", "Label",
+                   "DiscretePointProcedure", "DiscretePointDescription", "Comment"]:
+        assert list(new[column]) == list(old[column]), column
+    _same_values(new.Value, old.Value)
+    assert list(new.columns) == mekDiscretePoints.COLUMNS
+
+
+@needs_moveck
+def test_benedetti_HR4_uses_transverse_axis(storage_group):
+    group = storage_group(SESSION1)
+    df = mekDiscretePoints.BenedettiProcedure().detect(group)
+    row = df[(df.Label == "LHR4") & (df.Cycle == 0)]
+    assert row.Axis.item() == "Z"
+    trial, cycle, values, _ = _first_cycle(group, "Kinematics/Angles", "LPelvisAngles")
+    assert cycle == 0
+    assert row.Value.item() == pytest.approx(values[:, 2].max())
+    frame = df[(df.Label == "LTHR4") & (df.Cycle == 0)]
+    assert frame.Value.item() == np.argmax(values[:, 2])
+
+
+@needs_moveck
+def test_benedetti_trial_and_cycle_columns(storage_group):
+    group = storage_group(SESSION1)
+    df = mekDiscretePoints.BenedettiProcedure().detect(group)
+    assert set(df.Trial) == {"20220323-AB-S-NNNN-dyn 01.c3d"}
+    rows = df[(df.VariableLabel == "LKneeAngles") & (df.Label == "LK1")]
+    nCycles = len(mekLib.gatherCyclesByTrial(group, "Kinematics/Angles", "LKneeAngles"))
+    assert len(rows) == nCycles
+
+
+def test_benedetti_skips_side_without_moments():
+    df = mekDiscretePoints.BenedettiProcedure().detect(_fake_side_without_moments())
+    labels = set(df.VariableLabel)
+    assert "LKneeMoment" not in labels and "LHipMoment" not in labels
+    assert "RKneeMoment" in labels and "LKneeAngles" in labels
+    assert list(df.columns) == mekDiscretePoints.COLUMNS
+
+
+def test_benedetti_empty_group_returns_empty_frame():
+    df = mekDiscretePoints.BenedettiProcedure().detect(FakeGroup(groups={"Normalize": FakeGroup()}))
+    assert df.empty and list(df.columns) == mekDiscretePoints.COLUMNS

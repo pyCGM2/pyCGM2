@@ -151,6 +151,23 @@ def _concat(dataframes: List[pd.DataFrame]) -> pd.DataFrame:
     return pd.concat(dataframes, ignore_index=True)[COLUMNS]
 
 
+def _serie(pointLabel, context, axis, trial, cycleIndex, discretePointProcedure,
+           discretePointLabel, discretePointValue, discretePointDescription,
+           comment) -> pd.Series:
+    """One row of the output (the label is prefixed with the side letter of ``pointLabel``)."""
+    iDict = OrderedDict([('VariableLabel', pointLabel),
+                         ('EventContext', context),
+                         ('Axis', axis),
+                         ('Trial', trial),
+                         ('Cycle', cycleIndex),
+                         ('DiscretePointProcedure', discretePointProcedure),
+                         ('Label', pointLabel[0] + discretePointLabel),
+                         ('Value', discretePointValue),
+                         ('DiscretePointDescription', discretePointDescription),
+                         ('Comment', comment)])
+    return pd.Series(iDict)
+
+
 # --- abstract procedure ----
 
 class DiscretePointProcedure(object):
@@ -211,21 +228,6 @@ class MaxMinProcedure(DiscretePointProcedure):
                 dataframes.append(self.__getExtrema(cs, pointLabel, context))
         return _concat(dataframes)
 
-    def __construcPandasSerie(self, pointLabel, context, axis, trial, cycleIndex,
-                              discretePointProcedure, discretePointLabel, discretePointValue,
-                              discretePointDescription, comment):
-        iDict = OrderedDict([('VariableLabel', pointLabel),
-                             ('EventContext', context),
-                             ('Axis', axis),
-                             ('Trial', trial),
-                             ('Cycle', cycleIndex),
-                             ('DiscretePointProcedure', discretePointProcedure),
-                             ('Label', pointLabel[0] + discretePointLabel),
-                             ('Value', discretePointValue),
-                             ('DiscretePointDescription', discretePointDescription),
-                             ('Comment', comment)])
-        return pd.Series(iDict)
-
     def __getExtrema(self, cs: CycleSet, pointLabel: str, context: str) -> pd.DataFrame:
         # Windows of Processing/DiscretePoints/discretePointProcedures.py: stance is
         # values[0:stance+1], swing is values[stance:101] (frame offset by stance).
@@ -251,14 +253,412 @@ class MaxMinProcedure(DiscretePointProcedure):
                     value = extremum(window)
                     frame = offset + argExtremum(window)
 
-                    series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                             cs.trials[i], cs.cycles[i],
-                                                             MaxMinProcedure.NAME,
-                                                             label[0], value, desc[0], ""))
-                    series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                             cs.trials[i], cs.cycles[i],
-                                                             MaxMinProcedure.NAME,
-                                                             label[1], frame, desc[1], ""))
+                    series.append(_serie(pointLabel, context, axes[axInd],
+                                         cs.trials[i], cs.cycles[i], MaxMinProcedure.NAME,
+                                         label[0], value, desc[0], ""))
+                    series.append(_serie(pointLabel, context, axes[axInd],
+                                         cs.trials[i], cs.cycles[i], MaxMinProcedure.NAME,
+                                         label[1], frame, desc[1], ""))
+
+        return pd.DataFrame(series)
+
+
+# --- Benedetti helpers ----
+
+def _put(series: List, cs: CycleSet, i: int, pointLabel: str, context: str, axis: str,
+         label: str, value, desc: str, comment: str = "") -> None:
+    series.append(_serie(pointLabel, context, axis, cs.trials[i], cs.cycles[i],
+                         BenedettiProcedure.NAME, label, value, desc, comment))
+
+
+def _window(cs: CycleSet, i: int, col: int, phase: str):
+    """Values of one axis over a phase of cycle ``i`` and the frame offset of the window."""
+    values = cs.values[i]
+    stance = int(cs.stancePhase[i])
+    if phase == "stance":
+        return values[0:stance, col], 0
+    if phase == "swing":
+        return values[stance:101, col], stance
+    return values[:, col], 0
+
+
+def _extremum(series: List, cs: CycleSet, pointLabel: str, context: str, axis: str,
+              labels: List[str], descs: List[str], col: int, phase: str, func) -> None:
+    """Value and frame of the min/max of an axis over a phase (one pair of rows per cycle)."""
+    argFunc = np.argmin if func is np.min else np.argmax
+    for i in range(0, len(cs.values)):
+        window, offset = _window(cs, i, col, phase)
+        value = func(window)
+        frame = offset + argFunc(window)
+        _put(series, cs, i, pointLabel, context, axis, labels[0], value, descs[0])
+        _put(series, cs, i, pointLabel, context, axis, labels[1], frame, descs[1])
+
+
+def _single(series: List, cs: CycleSet, pointLabel: str, context: str, axis: str,
+            label: str, desc: str, compute) -> None:
+    """One row per cycle, the value being ``compute(values, stance, loadingResponse)``."""
+    for i in range(0, len(cs.values)):
+        value = compute(cs.values[i], int(cs.stancePhase[i]), int(cs.doubleStance1[i]))
+        _put(series, cs, i, pointLabel, context, axis, label, value, desc)
+
+
+def _excursion(col: int):
+    return lambda values, stance, loading: np.max(values[:, col]) - np.min(values[:, col])
+
+
+# --- PROCEDURE ----
+
+class BenedettiProcedure(DiscretePointProcedure):
+    """
+    Implements the discrete point extraction method as recommended by Benedetti et al. (1998).
+
+    The computations are those of ``Processing.DiscretePoints.BenedettiProcedure``; only the
+    data access changes. Differences: ``HR4`` / ``THR4`` (pelvis, max rotation in the
+    transverse plane) are read on the axis ``Z`` (column 2); a missing label is skipped.
+
+    Args:
+        pointSuffix (Optional[str]): Suffix to be added to model outputs.
+
+    References:
+        Benedetti, M. G.; Catani, F.; Leardini, A.; Pignotti, E.; Giannini, S. (1998)
+        Data management in gait analysis for clinical applications.
+        Clinical Biomechanics (Bristol, Avon), vol. 13, n° 3, p. 204–215. DOI: 10.1016/s0268-0033(97)00041-7.
+    """
+
+    NAME = "Benedetti"
+
+    def __init__(self, pointSuffix: Optional[str] = None):
+        super(BenedettiProcedure, self).__init__()
+        self.pointSuffix = str("_" + pointSuffix) if pointSuffix is not None else ""
+
+    def detect(self, group) -> pd.DataFrame:
+        """
+        Extract discrete points based on the Benedetti methodology.
+
+        Args:
+            group: moveck condition group.
+
+        Returns:
+            pd.DataFrame: A pandas DataFrame with the extracted discrete points.
+        """
+        dataframes = []
+        for side, context in [("L", "Left"), ("R", "Right")]:
+            for name, family, getter in [("PelvisAngles", ANGLES, self.__getPelvis_kinematics),
+                                         ("HipAngles", ANGLES, self.__getHip_kinematics),
+                                         ("KneeAngles", ANGLES, self.__getKnee_kinematics),
+                                         ("AnkleAngles", ANGLES, self.__getAnkle_kinematics),
+                                         ("HipMoment", MOMENTS, self.__getHip_kinetics),
+                                         ("KneeMoment", MOMENTS, self.__getKnee_kinetics),
+                                         ("AnkleMoment", MOMENTS, self.__getAnkle_kinetics)]:
+                pointLabel = side + name
+                cs = buildCycleSet(group, family, pointLabel + self.pointSuffix, context)
+                if cs is None:
+                    continue
+                dataframes.append(getter(cs, pointLabel, context))
+        return _concat(dataframes)
+
+    def __getPelvis_kinematics(self, cs, pointLabel, context):
+        series = []
+        # min rotation sagital plane
+        _extremum(series, cs, pointLabel, context, "X", ["HR1", "THR1"],
+                  ["min rotation sagital plane", "frame of min rotation sagital plane"], 0, "all", np.min)
+        # min rot coronal plane ( erreur dans la table 1 de benedetti)
+        _extremum(series, cs, pointLabel, context, "Y", ["HR2", "THR2"],
+                  ["min rot coronal plane", "frame of min rot coronal plane"], 1, "all", np.min)
+        # max rot coronal plane
+        _extremum(series, cs, pointLabel, context, "Y", ["HR3", "THR3"],
+                  ["max rot coronal plane", "frame of max rot coronal plane"], 1, "all", np.max)
+        # max rot transverse plane (old code: axis "Y", column 1)
+        _extremum(series, cs, pointLabel, context, "Z", ["HR4", "THR4"],
+                  ["max rot transverse plane", "frame of max rot transverse plane"], 2, "all", np.max)
+        return pd.DataFrame(series)
+
+    def __getHipKnee_kinematics(self, cs, pointLabel, context, p):
+        # the old hip and knee methods are the same computation (p = "H" or "K")
+        series = []
+        # flexion at heel strike
+        _single(series, cs, pointLabel, context, "X", p + "1", "flexion at heel strike",
+                lambda v, stance, loading: v[0, 0])
+        # flexion at loading response
+        _single(series, cs, pointLabel, context, "X", p + "2", "flexion at loading response",
+                lambda v, stance, loading: v[loading, 0])
+        # extension max in stance
+        _extremum(series, cs, pointLabel, context, "X", [p + "3", "T" + p + "3"],
+                  ["extension max in stance", "frame of extension max in stance"], 0, "stance", np.min)
+        # flexion at toe-off
+        _single(series, cs, pointLabel, context, "X", p + "4", "flexion at toe-off",
+                lambda v, stance, loading: v[stance, 0])
+        # max flexion in swing
+        _extremum(series, cs, pointLabel, context, "X", [p + "5", "T" + p + "5"],
+                  ["max flexion in swing", "frame of max flexion in swing"], 0, "swing", np.max)
+        # total sagital plane excursion
+        _single(series, cs, pointLabel, context, "X", p + "6", "total sagital plane excursion", _excursion(0))
+        # total coronal plane excursion
+        _single(series, cs, pointLabel, context, "Y", p + "7", "total coronal plane excursion", _excursion(1))
+        # max adduction in stance
+        _extremum(series, cs, pointLabel, context, "Y", [p + "8", "T" + p + "8"],
+                  ["max adduction in stance", "frame of max adduction in stance"], 1, "stance", np.min)
+        # max abduction in swing
+        _extremum(series, cs, pointLabel, context, "Y", [p + "9", "T" + p + "9"],
+                  ["max abduction in swing", "frame of max abduction in swing"], 1, "swing", np.max)
+        # total transverse plane excursion
+        _single(series, cs, pointLabel, context, "Z", p + "10", "total transverse plane excursion", _excursion(2))
+        # max rot int in stance
+        _extremum(series, cs, pointLabel, context, "Z", [p + "11", "T" + p + "11"],
+                  ["max rot int in stance", "frame of max rot int in stance"], 2, "stance", np.max)
+        # max rot ext in swing
+        _extremum(series, cs, pointLabel, context, "Z", [p + "12", "T" + p + "12"],
+                  ["max rot ext in swing", "frame of max rot ext in swing"], 2, "swing", np.min)
+        return pd.DataFrame(series)
+
+    def __getHip_kinematics(self, cs, pointLabel, context):
+        return self.__getHipKnee_kinematics(cs, pointLabel, context, "H")
+
+    def __getKnee_kinematics(self, cs, pointLabel, context):
+        return self.__getHipKnee_kinematics(cs, pointLabel, context, "K")
+
+    def __getAnkle_kinematics(self, cs, pointLabel, context):
+        from pyCGM2.Signal.detect_peaks import detect_peaks  # imports matplotlib.pyplot: keep it lazy
+
+        series = []
+        # flexion at heel strike
+        _single(series, cs, pointLabel, context, "X", "A1", "flexion at heel strike",
+                lambda v, stance, loading: v[0, 0])
+        # flexion at loading response
+        _single(series, cs, pointLabel, context, "X", "A2", "flexion at loading response",
+                lambda v, stance, loading: v[loading, 0])
+        # dorsi flex max in stance
+        _extremum(series, cs, pointLabel, context, "X", ["A3", "TA3"],
+                  ["dorsi flex max in stance", "frame of dorsi flex max in stance"], 0, "stance", np.max)
+        # flexion at toe-off
+        _single(series, cs, pointLabel, context, "X", "A4", "flexion at toe-off",
+                lambda v, stance, loading: v[stance, 0])
+
+        # 5- max plant flexion in swing ( error in benedetti table) !!!
+        #  rule :
+        #    - find the first peak inferior to value at TO from pre-swing(ie TO reduced by 10 frames)
+        # note :
+        #    - too dependant to detection of the TO frame. Maximal plantar flexion can occurs before Toe off !
+        #    - use detect_peak
+        label = ["A5", "TA5"]
+        axis = "X"
+        desc = ["max plant flexion in swing", "frame of max plant flexion in swing"]
+        for i in range(0, len(cs.values)):
+            threshold = 10
+            frameTO = int(cs.stancePhase[i])
+            beginFrame = frameTO - threshold
+            toeOffValue = cs.values[i][frameTO, 0]
+
+            values = cs.values[i][:, 0]
+            valuesFromPreswing = cs.values[i][beginFrame:101, 0]
+            indexes = detect_peaks(valuesFromPreswing, valley=True).tolist()
+
+            # rule application
+            frame = "NA"
+            value = "NA"
+            comment = ""
+            if indexes != []:
+                for ind in indexes:
+                    if values[ind] < toeOffValue:
+                        frame = beginFrame + int(ind)
+                        value = values[frame]
+                        if frame < frameTO:
+                            comment = " warning : value before TO"
+                        break
+                    else:
+                        frame = "NA"
+                        value = "NA"
+                        comment = "no peak found"
+
+            _put(series, cs, i, pointLabel, context, axis, label[0], value, desc[0], comment)
+            _put(series, cs, i, pointLabel, context, axis, label[1], frame, desc[1], comment)
+
+        # 6 total sagital plane excursion (max/min without regard to phases)
+        _single(series, cs, pointLabel, context, "X", "A6", "total sagital plane excursion", _excursion(0))
+        # 7 total coronal plane excursion: max in stance (A8) minus min in swing (A9)
+        _single(series, cs, pointLabel, context, "Y", "A7", "total coronal plane excursion",
+                lambda v, stance, loading: np.max(v[0:stance, 1]) - np.min(v[stance:101, 1]))
+        # 8 max inversion in stance
+        _extremum(series, cs, pointLabel, context, "Y", ["A8", "TA8"],
+                  ["max inversion in stance", "frame of max inversion in stance"], 1, "stance", np.max)
+        # 9 max eversion in swing (old code: the frame label is "TK9")
+        _extremum(series, cs, pointLabel, context, "Y", ["A9", "TK9"],
+                  ["max eversion in swing", "frame of max eversion in swing"], 1, "swing", np.min)
+        return pd.DataFrame(series)
+
+    def __getHip_kinetics(self, cs, pointLabel, context):
+        series = []
+
+        # 1-max and 2-min extensor moments
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = int(cs.stancePhase[i])
+            valueMin = np.min(values[0:stance, 0])
+            frameMin = np.argmin(values[0:stance, 0])
+
+            valueMax = np.max(values[0:frameMin + 1, 0])
+            frameMax = np.argmax(values[0:frameMin + 1, 0])
+
+            _put(series, cs, i, pointLabel, context, "X", "HM1", valueMax, "max flex moment")
+            _put(series, cs, i, pointLabel, context, "X", "THM1", frameMax, "frame of max flex moment")
+            _put(series, cs, i, pointLabel, context, "X", "HM2", valueMin, "max ext moment")
+            _put(series, cs, i, pointLabel, context, "X", "THM2", frameMin, "frame of max ext moment")
+
+        # 3 first and 4 second abductor moments !!
+        # rule :
+        #  - find  first max during the first mid stance
+        #  - find the second max from the first max frame
+        # note :
+        #  - apparently Benedetti aductor curve is not conventional, compared wth plot from gait books
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = cs.stancePhase[i]
+            valueMax1 = np.max(values[0:int(stance / 2.0), 1])
+            frameMax1 = np.argmax(values[0:int(stance / 2.0), 1])
+
+            valueMax2 = np.max(values[frameMax1:int(stance), 1])
+            frameMax2 = frameMax1 + np.argmax(values[frameMax1:int(stance), 1])
+
+            _put(series, cs, i, pointLabel, context, "Y", "HM3", valueMax1, "first max abductor moment")
+            _put(series, cs, i, pointLabel, context, "Y", "THM3", frameMax1, "frame of the first max abductor moment")
+            _put(series, cs, i, pointLabel, context, "Y", "HM4", valueMax2, "second max abductor moment")
+            _put(series, cs, i, pointLabel, context, "Y", "THM4", frameMax2, "frame of the second max abductor moment")
+
+        # 5 -min and 6-max rotation moment
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = int(cs.stancePhase[i])
+            valueMin = np.min(values[0:stance, 2])
+            frameMin = np.argmin(values[0:stance, 2])
+
+            valueMax = np.max(values[0:stance, 2])
+            frameMax = np.argmax(values[0:stance, 2])
+
+            _put(series, cs, i, pointLabel, context, "Z", "HM5", valueMin, "max ext rot moment")
+            _put(series, cs, i, pointLabel, context, "Z", "THM5", frameMin, "frame of max ext rot moment")
+            _put(series, cs, i, pointLabel, context, "Z", "HM6", valueMax, "max int rot moment")
+            _put(series, cs, i, pointLabel, context, "Z", "THM6", frameMax, "frame of max int rot moment")
+
+        return pd.DataFrame(series)
+
+    def __getKnee_kinetics(self, cs, pointLabel, context):
+        series = []
+
+        # 1 fist flexor extensor, 2- max extensor, 3-second max flexor moment !!!
+        # rule :
+        #  - detect extensor max firstly and find first and second max flexor subsequently
+        # note :
+        #  - benededdi confuse flex and extensor moment apparently
+        # (the old code gives the value description to the frame rows too)
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = int(cs.stancePhase[i])
+            valueMax = np.max(values[0:stance, 0])
+            frameMax = np.argmax(values[0:stance, 0])
+
+            if frameMax != 0:
+                valueFistMin = np.min(values[0:int(frameMax), 0])
+                frameFistMin = np.argmin(values[0:int(frameMax), 0])
+                commentFistMin = ""
+            else:
+                valueFistMin = "NA"
+                frameFistMin = "NA"
+                commentFistMin = "Warning first extensor dtected at frame 0"
+
+            valueSecondMin = np.min(values[int(frameMax):stance, 0])
+            frameSecondMin = int(frameMax) + np.argmin(values[int(frameMax):stance, 0])
+
+            desc = "first max flex moment"
+            _put(series, cs, i, pointLabel, context, "X", "KM1", valueFistMin, desc, commentFistMin)
+            _put(series, cs, i, pointLabel, context, "X", "TKM1", frameFistMin, desc, commentFistMin)
+            desc = "max extensor moment"
+            _put(series, cs, i, pointLabel, context, "X", "KM2", valueMax, desc)
+            _put(series, cs, i, pointLabel, context, "X", "TKM2", frameMax, desc)
+            desc = "second max flex moment"
+            _put(series, cs, i, pointLabel, context, "X", "KM3", valueSecondMin, desc)
+            _put(series, cs, i, pointLabel, context, "X", "TKM3", frameSecondMin, desc)
+
+        # 4 max adductor, 5- first max abd , 6- second max abd  moment
+        # rule :
+        #   - find first max abd on mid stance
+        #   - find max add from 0 to first max abd
+        #   - find second abd max from max abd to TO
+        # note :
+        #  - Benedetti illustred an opposite trace
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = cs.stancePhase[i]
+
+            valueFirstMax = np.max(values[0:int(stance / 2.0), 1])
+            frameFirstMax = np.argmax(values[0:int(stance / 2.0), 1])
+
+            if frameFirstMax != 0:
+                valueMin = np.min(values[0:int(frameFirstMax), 1])
+                frameMin = np.argmin(values[0:int(frameFirstMax), 1])
+                commentMin = ""
+            else:
+                valueMin, frameMin = "NA", "NA"
+                commentMin = "warning first max detected at 0"
+
+            valueSecondMax = np.max(values[int(frameFirstMax):int(stance), 1])
+            frameSecondMax = int(frameFirstMax) + np.argmax(values[int(frameFirstMax):int(stance), 1])
+
+            desc = "max add moment"
+            _put(series, cs, i, pointLabel, context, "Y", "KM4", valueMin, desc, commentMin)
+            _put(series, cs, i, pointLabel, context, "Y", "TKM4", frameMin, desc, commentMin)
+            desc = "first max abd moment"
+            _put(series, cs, i, pointLabel, context, "Y", "KM5", valueFirstMax, desc)
+            _put(series, cs, i, pointLabel, context, "Y", "TKM5", frameFirstMax, desc)
+            desc = "second max abd moment"
+            _put(series, cs, i, pointLabel, context, "Y", "KM6", valueSecondMax, desc)
+            _put(series, cs, i, pointLabel, context, "Y", "TKM6", frameSecondMax, desc)
+
+        # 7 max int, 8- max ext rotation moment
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = int(cs.stancePhase[i])
+            valueMin = np.min(values[0:stance, 2])
+            frameMin = np.argmin(values[0:stance, 2])
+
+            valueMax = np.max(values[0:stance, 2])
+            frameMax = np.argmax(values[0:stance, 2])
+
+            desc = "max int rot moment"
+            _put(series, cs, i, pointLabel, context, "Z", "KM7", valueMin, desc)
+            _put(series, cs, i, pointLabel, context, "Z", "TKM7", frameMin, desc)
+            desc = "max ext rot moment"
+            _put(series, cs, i, pointLabel, context, "Z", "KM8", valueMax, desc)
+            _put(series, cs, i, pointLabel, context, "Z", "TKM8", frameMax, desc)
+
+        return pd.DataFrame(series)
+
+    def __getAnkle_kinetics(self, cs, pointLabel, context):
+        series = []
+
+        # 1 max flex , 2 max ext moment
+        # (the old code builds the frame rows TAM1..TAM3 but never appends them)
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = int(cs.stancePhase[i])
+            valueMax = np.max(values[0:stance, 0])
+            valueMin = np.min(values[0:stance, 0])
+
+            _put(series, cs, i, pointLabel, context, "X", "AM1", valueMin, " max flex moment")
+            _put(series, cs, i, pointLabel, context, "X", "AM2", valueMax, " max ext moment")
+
+        # 4 max eversor, 5 max inv moment (column 2 under the axis "Y", as in the old code;
+        # of the frame rows only TAM4 is appended)
+        for i in range(0, len(cs.values)):
+            values = cs.values[i]
+            stance = int(cs.stancePhase[i])
+            valueMax = np.max(values[0:stance, 2])
+            valueMin = np.min(values[0:stance, 2])
+            frameMin = np.argmin(values[0:stance, 2])
+
+            _put(series, cs, i, pointLabel, context, "Y", "AM3", valueMax, " max ever moment")
+            _put(series, cs, i, pointLabel, context, "Y", "AM4", valueMin, " max inv moment")
+            # (old: only this frame row is appended)
+            _put(series, cs, i, pointLabel, context, "Y", "TAM4", frameMin, " max inv moment")
 
         return pd.DataFrame(series)
 
