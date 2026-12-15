@@ -8,7 +8,8 @@ import pyCGM2  # must be imported before moveck
 from pyCGM2.Mek.lib import mekLib
 # the old module imports matplotlib.pyplot, which crashes (access violation) if moveck is loaded first
 # (imported here for the old-module comparisons of the Benedetti and Goldberg tests)
-from pyCGM2.Processing.DiscretePoints import discretePointProcedures  # noqa: F401
+from pyCGM2.Processing.DiscretePoints import discretePointProcedures
+from pyCGM2.Mek.mek import mekDiscretePoints
 
 try:
     import moveck  # noqa: F401
@@ -110,8 +111,6 @@ def test_gatherCyclesByTrial_missing_family_or_label_returns_empty():
 # ---------------------------------------------------------------------------
 # mekDiscretePoints: filter and procedures
 # ---------------------------------------------------------------------------
-from pyCGM2.Mek.mek import mekDiscretePoints
-
 needs_moveck = pytest.mark.skipif(not HAS_MOVECK, reason="moveck not available")
 
 CONDITIONS = ["Session 1/Analysis 1/Condition1",
@@ -266,12 +265,14 @@ def test_maxmin_expected_values_on_y_axis(storage_group, condition):
 def test_maxmin_moment_stance_uses_own_cycle(storage_group):
     group = storage_group(SESSION1)
     df = mekDiscretePoints.MaxMinProcedure().detect(group)
-    row = df[(df.VariableLabel == "RKneeMoment") & (df.Label == "RminST")
-             & (df.Axis == "X") & (df.Cycle == 2)]
-    values = group.retrieve_group(
-        "Normalize/Kinetics/Moments/20220323-AB-S-NNNN-dyn 01.c3d/RKneeMoment").retrieve_set("Cycle2").read()
-    footOff = 63
-    assert row.Value.item() == pytest.approx(values[0:footOff + 1, 0].min())
+    rows = df[(df.VariableLabel == "RKneeMoment") & (df.Axis == "X") & (df.Cycle == 2)]
+    setObj = group.retrieve_group(
+        "Normalize/Kinetics/Moments/20220323-AB-S-NNNN-dyn 01.c3d/RKneeMoment").retrieve_set("Cycle2")
+    values = setObj.read()
+    footOff = int(np.asarray(setObj.retrieve_attribute("footOff").read()))
+    assert rows[rows.Label == "RminST"].Value.item() == pytest.approx(values[0:footOff + 1, 0].min())
+    # discriminant: the footOff of the kinematic cycle at the same index (old bug) gives another max
+    assert rows[rows.Label == "RmaxSW"].Value.item() == pytest.approx(values[footOff:101, 0].max())
 
 
 @needs_moveck
@@ -332,10 +333,6 @@ def test_matchCycleSet_follows_reference_pairs():
 HR4_LABELS = {"LHR4", "LTHR4", "RHR4", "RTHR4"}
 TAM123 = {side + "TAM%i" % n for side in "LR" for n in (1, 2, 3)}  # old code never appends them
 A5_LABELS = {side + name for side in "LR" for name in ("A5", "TA5")}  # old code tests the wrong value
-
-
-def _without_hr4(df):
-    return df[~df.Label.isin(HR4_LABELS)].reset_index(drop=True)
 
 
 def _drop(df, labels):
@@ -511,3 +508,103 @@ def test_goldberg_skips_side_without_moments():
 def test_goldberg_empty_group_returns_empty_frame():
     df = mekDiscretePoints.GoldbergProcedure().detect(FakeGroup(groups={"Normalize": FakeGroup()}))
     assert df.empty and list(df.columns) == mekDiscretePoints.COLUMNS
+
+
+# ---------------------------------------------------------------------------
+# contralateral events, pointSuffix, condition group check
+# ---------------------------------------------------------------------------
+def _knee_hip_ankle_condition(contralateralFootOff=(0, 12), suffix=""):
+    """L hip/knee/ankle angle and knee moment cycles of one trial; cycle i has the
+    ``controlateral_footOff`` ``contralateralFootOff[i]``."""
+    def label(family):
+        return FakeGroup(sets={"Cycle%i" % i: FakeSet(
+            np.random.default_rng(10 * i + family).normal(size=(101, 3)),
+            {"footOff": 60, "controlateral_footOff": cfo, "controlateral_footStrike": 50})
+            for i, cfo in enumerate(contralateralFootOff)})
+    angles = FakeGroup(groups={"T.c3d": FakeGroup(groups={
+        "L" + name + suffix: label(n) for n, name in enumerate(["HipAngles", "KneeAngles", "AnkleAngles"])})})
+    moments = FakeGroup(groups={"T.c3d": FakeGroup(groups={"LKneeMoment" + suffix: label(5)})})
+    normalize = FakeGroup(groups={
+        "Kinematics": FakeGroup(groups={"Angles": angles}),
+        "Kinetics": FakeGroup(groups={"Moments": moments})})
+    return FakeGroup(groups={"Normalize": normalize})
+
+
+def _rows(df, label, cycle):
+    return df[(df.Label == label) & (df.Cycle == cycle)]
+
+
+def test_benedetti_missing_contralateral_event_gives_NA(monkeypatch):
+    warnings = []
+    monkeypatch.setattr(mekDiscretePoints.LOGGER.logger, "warning", warnings.append)
+    group = _knee_hip_ankle_condition()
+    df = mekDiscretePoints.BenedettiProcedure().detect(group)
+    for label in ["LH2", "LK2", "LA2"]:
+        row = _rows(df, label, 0)
+        assert row.Value.item() == "NA" and row.Comment.item() == "missing contralateral event", label
+        valid = _rows(df, label, 1)
+        assert not isinstance(valid.Value.item(), str) and valid.Comment.item() == "", label
+    knee = mekDiscretePoints.buildCycleSet(group, "Kinematics/Angles", "LKneeAngles", "Left")
+    assert list(knee.contralateralValid) == [False, True]
+    assert _rows(df, "LK2", 1).Value.item() == pytest.approx(knee.values[1][12, 0])
+    # points not depending on contralateral events are unchanged on the invalid cycle
+    assert _rows(df, "LK1", 0).Value.item() == pytest.approx(knee.values[0][0, 0])
+    assert _rows(df, "LK4", 0).Value.item() == pytest.approx(knee.values[0][60, 0])
+    assert _rows(df, "LK3", 0).Comment.item() == ""
+    assert set(df[df.Comment == "missing contralateral event"].Label) == {"LH2", "LK2", "LA2"}
+    assert warnings and any("missing contralateral event" in w for w in warnings)
+
+
+@pytest.mark.parametrize("cfo, cfs", [(0, 50), (12, 0), (12, 70), (55, 50)])
+def test_contralateral_validity_rule(cfo, cfs):
+    group = FakeGroup(groups={"Normalize": FakeGroup(groups={"Kinematics": FakeGroup(groups={
+        "Angles": FakeGroup(groups={"T.c3d": FakeGroup(groups={"LKneeAngles": FakeGroup(sets={
+            "Cycle0": FakeSet(np.zeros((101, 3)), {"footOff": 60, "controlateral_footOff": cfo,
+                                                   "controlateral_footStrike": cfs})})})})})})})
+    cs = mekDiscretePoints.buildCycleSet(group, "Kinematics/Angles", "LKneeAngles", "Left")
+    assert list(cs.contralateralValid) == [False]
+
+
+def test_goldberg_missing_contralateral_event_gives_NA():
+    group = _knee_hip_ankle_condition()
+    df = mekDiscretePoints.GoldbergProcedure().detect(group)
+    row = _rows(df, "LG6", 0)
+    assert row.Value.item() == "NA" and row.Comment.item() == "missing contralateral event"
+    moment = mekDiscretePoints.buildCycleSet(group, "Kinetics/Moments", "LKneeMoment", "Left")
+    assert _rows(df, "LG6", 1).Value.item() == pytest.approx(moment.values[1][50:61, 0].mean())
+    # G7 and the kinematic points do not depend on contralateral events
+    assert not isinstance(_rows(df, "LG7", 0).Value.item(), str)
+    assert not isinstance(_rows(df, "LG1", 0).Value.item(), str)
+    assert set(df[df.Comment == "missing contralateral event"].Label) == {"LG6"}
+
+
+@pytest.mark.parametrize("procedure", [mekDiscretePoints.MaxMinProcedure,
+                                       mekDiscretePoints.BenedettiProcedure,
+                                       mekDiscretePoints.GoldbergProcedure])
+def test_point_suffix_reads_suffixed_labels_unsuffixed_variable_label(procedure):
+    group = _knee_hip_ankle_condition(contralateralFootOff=(12, 12), suffix="_sfx")
+    df = procedure(pointSuffix="sfx").detect(group)
+    assert not df.empty
+    assert "LKneeAngles" in set(df.VariableLabel)
+    assert not df.VariableLabel.str.endswith("_sfx").any()
+    assert procedure().detect(group).empty  # unsuffixed labels are absent
+
+
+@pytest.mark.parametrize("procedure", [mekDiscretePoints.MaxMinProcedure,
+                                       mekDiscretePoints.BenedettiProcedure,
+                                       mekDiscretePoints.GoldbergProcedure])
+def test_detect_rejects_non_condition_group(procedure):
+    with pytest.raises(ValueError, match="Normalize"):
+        procedure().detect(FakeGroup(groups={"Kinematics": FakeGroup()}))
+
+
+def test_matchCycleSet_warns_on_missing_pair(monkeypatch):
+    warnings = []
+    monkeypatch.setattr(mekDiscretePoints.LOGGER.logger, "warning", warnings.append)
+    fake = _fake_side_without_moments()
+    ref = mekDiscretePoints.buildCycleSet(fake, "Kinetics/Moments", "RKneeMoment", "Right")
+    ref.cycles = [7]
+    assert mekDiscretePoints.matchCycleSet(fake, "Kinematics/Angles", "RKneeAngles", "Right", ref) is None
+    assert len(warnings) == 1
+    assert "RKneeAngles" in warnings[0] and "Right" in warnings[0] and "T.c3d" in warnings[0] \
+        and "7" in warnings[0]

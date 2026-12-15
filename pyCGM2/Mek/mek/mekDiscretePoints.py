@@ -46,6 +46,9 @@ COLUMNS: List[str] = ["VariableLabel", "EventContext", "Axis", "Trial", "Cycle",
 ANGLES = "Kinematics/Angles"
 MOMENTS = "Kinetics/Moments"
 
+# comment of the "NA" rows of a discrete point needing a contralateral event absent from the cycle
+MISSING_CONTRALATERAL = "missing contralateral event"
+
 
 # --- cycles ----
 
@@ -61,6 +64,10 @@ class CycleSet(object):
         stancePhase (np.ndarray): ``footOff`` of each cycle (int).
         doubleStance1 (np.ndarray): ``controlateral_footOff`` of each cycle (int).
         doubleStance2 (np.ndarray): ``footOff - controlateral_footStrike`` of each cycle (int).
+        contralateralValid (np.ndarray): ``True`` when the contralateral events of the cycle
+            are usable, i.e. ``0 < controlateral_footOff < controlateral_footStrike < footOff < 100``.
+            mekNormalize writes ``0`` for an event absent from the cycle: the discrete points
+            reading ``doubleStance1`` or ``doubleStance2`` are ``"NA"`` on an invalid cycle.
     """
 
     def __init__(self, label: str, context: str, gathered: List):
@@ -70,11 +77,19 @@ class CycleSet(object):
         self.cycles = [int(cycle) for _, cycle, _, _ in gathered]
         self.values = [np.asarray(values) for _, _, values, _ in gathered]
         footOff = [int(attrs["footOff"]) for _, _, _, attrs in gathered]
+        contraFootOff = [int(attrs.get("controlateral_footOff", 0)) for _, _, _, attrs in gathered]
+        contraFootStrike = [int(attrs.get("controlateral_footStrike", 0)) for _, _, _, attrs in gathered]
         self.stancePhase = np.array(footOff, dtype=int)
-        self.doubleStance1 = np.array([int(attrs["controlateral_footOff"])
-                                       for _, _, _, attrs in gathered], dtype=int)
-        self.doubleStance2 = np.array([fo - int(attrs["controlateral_footStrike"])
-                                       for fo, (_, _, _, attrs) in zip(footOff, gathered)], dtype=int)
+        self.doubleStance1 = np.array(contraFootOff, dtype=int)
+        self.doubleStance2 = np.array([fo - cfs for fo, cfs in zip(footOff, contraFootStrike)], dtype=int)
+        self.contralateralValid = np.array([0 < cfo < cfs < fo < 100 for cfo, cfs, fo
+                                            in zip(contraFootOff, contraFootStrike, footOff)], dtype=bool)
+        invalid = [(trial, cycle) for trial, cycle, valid
+                   in zip(self.trials, self.cycles, self.contralateralValid) if not valid]
+        if invalid:
+            LOGGER.logger.warning(
+                "[pyCGM2] - %s (%s): missing contralateral event in the cycles %s, "
+                "the discrete points depending on it are NA" % (label, context, invalid))
 
     def __len__(self):
         return len(self.values)
@@ -123,6 +138,8 @@ def matchCycleSet(group, family: str, label: str, context: str,
     gathered = []
     for key in zip(reference.trials, reference.cycles):
         if key not in byKey:
+            LOGGER.logger.warning("[pyCGM2] - %s (%s): no cycle matching (trial %s, cycle %i) of %s"
+                                  % (label, context, key[0], key[1], reference.label))
             return None
         gathered.append(byKey[key])
     if not gathered:
@@ -194,6 +211,17 @@ class MaxMinProcedure(DiscretePointProcedure):
     """
     Extracts the maximum and minimum values of biomechanical data points.
 
+    Differences from ``Processing.DiscretePoints.MaxMinProcedure``:
+
+    - the four points (min/max in stance, min/max in swing) are sibling loops, one value row
+      and one frame row per point, axis and cycle (the old blocks were nested in the min
+      stance loop: repeated rows, overwritten labels, swing rows named ``Benedetti``);
+    - the stance phase of a moment cycle is the ``footOff`` of that moment cycle (the old
+      code read the kinematic phases with the kinetic cycle index);
+    - ``LPelvisAngles`` is processed once (it was listed twice);
+    - ``VariableLabel`` is the label without ``pointSuffix`` (as in the old code);
+    - a missing label is skipped.
+
     Args:
         pointSuffix (Optional[str]): Suffix to be added to model outputs.
     """
@@ -215,7 +243,11 @@ class MaxMinProcedure(DiscretePointProcedure):
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the extracted extrema points.
+
+        Raises:
+            ValueError: If the group is not a condition group.
         """
+        checkConditionGroup(group)
         dataframes = []
         for side, context in [("L", "Left"), ("R", "Right")]:
             for name in ["PelvisAngles", "HipAngles", "KneeAngles", "AnkleAngles",
@@ -263,12 +295,13 @@ class MaxMinProcedure(DiscretePointProcedure):
         return pd.DataFrame(series)
 
 
-# --- Benedetti helpers ----
+# --- Benedetti / Goldberg helpers ----
 
-def _put(series: List, cs: CycleSet, i: int, pointLabel: str, context: str, axis: str,
-         label: str, value, desc: str, comment: str = "") -> None:
+def _put(series: List, procedure: str, cs: CycleSet, i: int, pointLabel: str, context: str,
+         axis: str, label: str, value, desc: str, comment: str = "") -> None:
+    """Append the row of cycle ``i`` of a procedure (``procedure`` = its ``NAME``)."""
     series.append(_serie(pointLabel, context, axis, cs.trials[i], cs.cycles[i],
-                         BenedettiProcedure.NAME, label, value, desc, comment))
+                         procedure, label, value, desc, comment))
 
 
 def _window(cs: CycleSet, i: int, col: int, phase: str):
@@ -300,8 +333,9 @@ def _stanceExtrema(series: List, cs: CycleSet, pointLabel: str, context: str, ax
         window, _ = _window(cs, i, col, "stance")
         for label, kind, desc in entries:
             func, argFunc = _EXTREMA[kind]
-            _put(series, cs, i, pointLabel, context, axis, label, func(window), desc)
-            _put(series, cs, i, pointLabel, context, axis, "T" + label, argFunc(window),
+            _put(series, BenedettiProcedure.NAME, cs, i, pointLabel, context, axis, label, func(window), desc)
+            _put(series, BenedettiProcedure.NAME, cs, i, pointLabel, context, axis, "T" + label,
+                 argFunc(window),
                  "frame of " + desc.strip())
 
 
@@ -317,16 +351,26 @@ def _extremum(series: List, cs: CycleSet, pointLabel: str, context: str, axis: s
         window, offset = _window(cs, i, col, phase)
         value = func(window)
         frame = offset + argFunc(window)
-        _put(series, cs, i, pointLabel, context, axis, labels[0], value, descs[0])
-        _put(series, cs, i, pointLabel, context, axis, labels[1], frame, descs[1])
+        _put(series, BenedettiProcedure.NAME, cs, i, pointLabel, context, axis, labels[0], value, descs[0])
+        _put(series, BenedettiProcedure.NAME, cs, i, pointLabel, context, axis, labels[1], frame, descs[1])
 
 
 def _single(series: List, cs: CycleSet, pointLabel: str, context: str, axis: str,
-            label: str, desc: str, compute) -> None:
-    """One row per cycle, the value being ``compute(values, stance, loadingResponse)``."""
+            label: str, desc: str, compute, contralateral: bool = False) -> None:
+    """One row per cycle, the value being ``compute(values, stance, loadingResponse)``.
+
+    Args:
+        contralateral (bool): ``compute`` reads ``loadingResponse`` (``doubleStance1``): the
+            value is ``"NA"`` (comment `MISSING_CONTRALATERAL`) on a cycle without a valid
+            contralateral event.
+    """
     for i in range(0, len(cs.values)):
+        if contralateral and not cs.contralateralValid[i]:
+            _put(series, BenedettiProcedure.NAME, cs, i, pointLabel, context, axis, label,
+                 "NA", desc, MISSING_CONTRALATERAL)
+            continue
         value = compute(cs.values[i], int(cs.stancePhase[i]), int(cs.doubleStance1[i]))
-        _put(series, cs, i, pointLabel, context, axis, label, value, desc)
+        _put(series, BenedettiProcedure.NAME, cs, i, pointLabel, context, axis, label, value, desc)
 
 
 def _excursion(col: int):
@@ -340,8 +384,22 @@ class BenedettiProcedure(DiscretePointProcedure):
     Implements the discrete point extraction method as recommended by Benedetti et al. (1998).
 
     The computations are those of ``Processing.DiscretePoints.BenedettiProcedure``; only the
-    data access changes. Differences: ``HR4`` / ``THR4`` (pelvis, max rotation in the
-    transverse plane) are read on the axis ``Z`` (column 2); a missing label is skipped.
+    data access changes, except for these differences:
+
+    - ``HR4`` / ``THR4`` (pelvis, max rotation in the transverse plane) are read on the
+      axis ``Z`` (column 2) instead of ``Y`` (column 1);
+    - the ankle moment frame rows ``TAM1``-``TAM3`` are added (the old code built them but
+      never appended them);
+    - the ankle eversion frame row is labelled ``TA9`` (old label ``TK9``);
+    - ``A5``: the rule compares ``values[beginFrame + ind]`` (full-cycle index) with the
+      toe-off value, and the comment is reset when a valley satisfies the rule;
+    - the frame rows have a ``"frame of ..."`` description (the old code gave them the
+      description of the value row);
+    - a missing label is skipped;
+    - ``H2`` / ``K2`` / ``A2`` (flexion at loading response, read at ``doubleStance1``) are
+      ``"NA"`` with the comment ``"missing contralateral event"`` on a cycle whose
+      contralateral events are missing (see `CycleSet.contralateralValid`);
+    - ``VariableLabel`` is the label without ``pointSuffix`` (as in the old code).
 
     Args:
         pointSuffix (Optional[str]): Suffix to be added to model outputs.
@@ -367,7 +425,11 @@ class BenedettiProcedure(DiscretePointProcedure):
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the extracted discrete points.
+
+        Raises:
+            ValueError: If the group is not a condition group.
         """
+        checkConditionGroup(group)
         dataframes = []
         for side, context in [("L", "Left"), ("R", "Right")]:
             for name, family, getter in [("PelvisAngles", ANGLES, self.__getPelvis_kinematics),
@@ -408,7 +470,7 @@ class BenedettiProcedure(DiscretePointProcedure):
                 lambda v, stance, loading: v[0, 0])
         # flexion at loading response
         _single(series, cs, pointLabel, context, "X", p + "2", "flexion at loading response",
-                lambda v, stance, loading: v[loading, 0])
+                lambda v, stance, loading: v[loading, 0], contralateral=True)
         # extension max in stance
         _extremum(series, cs, pointLabel, context, "X", [p + "3", "T" + p + "3"],
                   ["extension max in stance", "frame of extension max in stance"], 0, "stance", "min")
@@ -453,7 +515,7 @@ class BenedettiProcedure(DiscretePointProcedure):
                 lambda v, stance, loading: v[0, 0])
         # flexion at loading response
         _single(series, cs, pointLabel, context, "X", "A2", "flexion at loading response",
-                lambda v, stance, loading: v[loading, 0])
+                lambda v, stance, loading: v[loading, 0], contralateral=True)
         # dorsi flex max in stance
         _extremum(series, cs, pointLabel, context, "X", ["A3", "TA3"],
                   ["dorsi flex max in stance", "frame of dorsi flex max in stance"], 0, "stance", "max")
@@ -496,8 +558,8 @@ class BenedettiProcedure(DiscretePointProcedure):
                         value = "NA"
                         comment = "no peak found"
 
-            _put(series, cs, i, pointLabel, context, axis, label[0], value, desc[0], comment)
-            _put(series, cs, i, pointLabel, context, axis, label[1], frame, desc[1], comment)
+            _put(series, self.NAME, cs, i, pointLabel, context, axis, label[0], value, desc[0], comment)
+            _put(series, self.NAME, cs, i, pointLabel, context, axis, label[1], frame, desc[1], comment)
 
         # 6 total sagital plane excursion (max/min without regard to phases)
         _single(series, cs, pointLabel, context, "X", "A6", "total sagital plane excursion", _excursion(0))
@@ -525,10 +587,12 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueMax = np.max(values[0:frameMin + 1, 0])
             frameMax = np.argmax(values[0:frameMin + 1, 0])
 
-            _put(series, cs, i, pointLabel, context, "X", "HM1", valueMax, "max flex moment")
-            _put(series, cs, i, pointLabel, context, "X", "THM1", frameMax, "frame of max flex moment")
-            _put(series, cs, i, pointLabel, context, "X", "HM2", valueMin, "max ext moment")
-            _put(series, cs, i, pointLabel, context, "X", "THM2", frameMin, "frame of max ext moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "HM1", valueMax, "max flex moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "THM1",
+                 frameMax, "frame of max flex moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "HM2", valueMin, "max ext moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "THM2",
+                 frameMin, "frame of max ext moment")
 
         # 3 first and 4 second abductor moments !!
         # rule :
@@ -545,10 +609,14 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueMax2 = np.max(values[frameMax1:int(stance), 1])
             frameMax2 = frameMax1 + np.argmax(values[frameMax1:int(stance), 1])
 
-            _put(series, cs, i, pointLabel, context, "Y", "HM3", valueMax1, "first max abductor moment")
-            _put(series, cs, i, pointLabel, context, "Y", "THM3", frameMax1, "frame of the first max abductor moment")
-            _put(series, cs, i, pointLabel, context, "Y", "HM4", valueMax2, "second max abductor moment")
-            _put(series, cs, i, pointLabel, context, "Y", "THM4", frameMax2, "frame of the second max abductor moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "HM3",
+                 valueMax1, "first max abductor moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "THM3",
+                 frameMax1, "frame of the first max abductor moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "HM4",
+                 valueMax2, "second max abductor moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "THM4",
+                 frameMax2, "frame of the second max abductor moment")
 
         # 5 -min and 6-max rotation moment
         _stanceExtrema(series, cs, pointLabel, context, "Z", 2,
@@ -564,7 +632,6 @@ class BenedettiProcedure(DiscretePointProcedure):
         #  - detect extensor max firstly and find first and second max flexor subsequently
         # note :
         #  - benededdi confuse flex and extensor moment apparently
-        # (the old code gives the value description to the frame rows too)
         for i in range(0, len(cs.values)):
             values = cs.values[i]
             stance = int(cs.stancePhase[i])
@@ -583,14 +650,16 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueSecondMin = np.min(values[int(frameMax):stance, 0])
             frameSecondMin = int(frameMax) + np.argmin(values[int(frameMax):stance, 0])
 
-            _put(series, cs, i, pointLabel, context, "X", "KM1", valueFistMin,
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "KM1", valueFistMin,
                  "first max flex moment", commentFistMin)
-            _put(series, cs, i, pointLabel, context, "X", "TKM1", frameFistMin,
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "TKM1", frameFistMin,
                  "frame of first max flex moment", commentFistMin)
-            _put(series, cs, i, pointLabel, context, "X", "KM2", valueMax, "max extensor moment")
-            _put(series, cs, i, pointLabel, context, "X", "TKM2", frameMax, "frame of max ext moment")
-            _put(series, cs, i, pointLabel, context, "X", "KM3", valueSecondMin, "second max flex moment")
-            _put(series, cs, i, pointLabel, context, "X", "TKM3", frameSecondMin,
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "KM2", valueMax, "max extensor moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "TKM2",
+                 frameMax, "frame of max ext moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "KM3",
+                 valueSecondMin, "second max flex moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "TKM3", frameSecondMin,
                  "frame of second max flex moment")
 
         # 4 max adductor, 5- first max abd , 6- second max abd  moment
@@ -618,14 +687,17 @@ class BenedettiProcedure(DiscretePointProcedure):
             valueSecondMax = np.max(values[int(frameFirstMax):int(stance), 1])
             frameSecondMax = int(frameFirstMax) + np.argmax(values[int(frameFirstMax):int(stance), 1])
 
-            _put(series, cs, i, pointLabel, context, "Y", "KM4", valueMin, "max add moment", commentMin)
-            _put(series, cs, i, pointLabel, context, "Y", "TKM4", frameMin,
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "KM4",
+                 valueMin, "max add moment", commentMin)
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "TKM4", frameMin,
                  "frame of max add moment", commentMin)
-            _put(series, cs, i, pointLabel, context, "Y", "KM5", valueFirstMax, "first max abd moment")
-            _put(series, cs, i, pointLabel, context, "Y", "TKM5", frameFirstMax,
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "KM5",
+                 valueFirstMax, "first max abd moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "TKM5", frameFirstMax,
                  "frame of first max abd moment")
-            _put(series, cs, i, pointLabel, context, "Y", "KM6", valueSecondMax, "second max abd moment")
-            _put(series, cs, i, pointLabel, context, "Y", "TKM6", frameSecondMax,
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "KM6",
+                 valueSecondMax, "second max abd moment")
+            _put(series, self.NAME, cs, i, pointLabel, context, "Y", "TKM6", frameSecondMax,
                  "frame of second max abd moment")
 
         # 7 max int, 8- max ext rotation moment
@@ -661,6 +733,15 @@ class GoldbergProcedure(DiscretePointProcedure):
     data access changes. The knee angle cycles used with the knee moment cycles are the
     ones matching them (same trial, same ``Cycle{i}``). A missing label is skipped.
 
+    Differences from the old procedure:
+
+    - ``VariableLabel`` is the label without ``pointSuffix`` (e.g. ``"LKneeAngles"`` for the
+      cycles of ``"LKneeAngles_sfx"``); the old Goldberg procedure kept the suffix, the old
+      Benedetti and MaxMin did not: the three mek procedures share the unsuffixed label;
+    - ``G6`` (average moment in double stance, from ``doubleStance2``) is ``"NA"`` with the
+      comment ``"missing contralateral event"`` on a cycle whose contralateral events are
+      missing (see `CycleSet.contralateralValid`).
+
     Args:
         pointSuffix (Optional[str]): Suffix to be added to model outputs.
 
@@ -684,7 +765,11 @@ class GoldbergProcedure(DiscretePointProcedure):
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the extracted discrete points.
+
+        Raises:
+            ValueError: If the group is not a condition group.
         """
+        checkConditionGroup(group)
         dataframes = []
         for side, context in [("L", "Left"), ("R", "Right")]:
             cs = buildCycleSet(group, ANGLES, side + "KneeAngles" + self.pointSuffix, context)
@@ -699,66 +784,67 @@ class GoldbergProcedure(DiscretePointProcedure):
             dataframes.append(self.__getKnee_kinetics(momentCs, angleCs, side + "KneeMoment", context))
         return _concat(dataframes)
 
-    @staticmethod
-    def __put(series, cs, i, pointLabel, context, label, value, desc):
-        series.append(_serie(pointLabel, context, "X", cs.trials[i], cs.cycles[i],
-                             GoldbergProcedure.NAME, label, value, desc, ""))
-
     def __getKnee_kinematics(self, cs, pointLabel, context):
         from pyCGM2.Math import derivation
 
         series = []
-        put = self.__put
         n = len(cs.values)
 
         # maximal knee flexion
         for i in range(0, n):
             value = np.max(cs.values[i][int(cs.stancePhase[i]):101, 0])
-            put(series, cs, i, pointLabel, context, "G1", value, "max knee flexion in swing")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G1", value, "max knee flexion in swing")
 
         # range of knee flexion in early swing
         for i in range(0, n):
             stance = int(cs.stancePhase[i])
             value = np.max(cs.values[i][stance:101, 0]) - cs.values[i][stance, 0]
-            put(series, cs, i, pointLabel, context, "G2", value, "range knee flexion in  early swing")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G2",
+                 value, "range knee flexion in  early swing")
 
         # total range of knee motion
         for i in range(0, n):
             stance = int(cs.stancePhase[i])
             value = np.max(cs.values[i][stance:101, 0]) - np.min(cs.values[i][0:stance, 0])
-            put(series, cs, i, pointLabel, context, "G3", value, "total range knee motion")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G3", value, "total range knee motion")
 
         # timing of peak knee flexion relative to TO
         for i in range(0, n):
             frame = np.argmax(cs.values[i][int(cs.stancePhase[i]):101, 0])
-            put(series, cs, i, pointLabel, context, "G4", frame, "timing of peak knee flexion")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G4",
+                 frame, "timing of peak knee flexion")
 
         # velocity at TO
         for i in range(0, n):
             derivativeValues = derivation.firstOrderFiniteDifference(cs.values[i], 1.0)
             value = derivativeValues[int(cs.stancePhase[i]), 0]
-            put(series, cs, i, pointLabel, context, "G5", value, "velocity at TO")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G5", value, "velocity at TO")
 
         return pd.DataFrame(series)
 
     def __getKnee_kinetics(self, cs, angleCs, pointLabel, context):
         # cs: knee moment cycles; angleCs: the matching knee angle cycles
         series = []
-        put = self.__put
         n = len(cs.values)
         stanceFrame = cs.stancePhase
         doubleStanceFrame = stanceFrame - cs.doubleStance2
 
         # average moment in double stance
         for i in range(0, n):
+            desc = "knee moment average in double stance"
+            if not cs.contralateralValid[i]:
+                _put(series, self.NAME, cs, i, pointLabel, context, "X", "G6", "NA", desc,
+                     MISSING_CONTRALATERAL)
+                continue
             value = np.mean(cs.values[i][int(doubleStanceFrame[i]):int(stanceFrame[i]) + 1, 0])
-            put(series, cs, i, pointLabel, context, "G6", value, "knee moment average in double stance")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G6", value, desc)
 
         # average moment in early swing
         for i in range(0, n):
             earlySwingFrame = int(stanceFrame[i]) + np.argmax(angleCs.values[i][int(stanceFrame[i]):101, 0])
             value = np.mean(cs.values[i][int(stanceFrame[i]):int(earlySwingFrame) + 1, 0])
-            put(series, cs, i, pointLabel, context, "G7", value, "knee moment average in early swing")
+            _put(series, self.NAME, cs, i, pointLabel, context, "X", "G7",
+                 value, "knee moment average in early swing")
 
         return pd.DataFrame(series)
 
