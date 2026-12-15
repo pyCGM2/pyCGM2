@@ -34,97 +34,15 @@ import pandas as pd
 import pyCGM2
 LOGGER = pyCGM2.LOGGER
 
-# matplotlib.pyplot must be loaded before moveck: importing it after moveck crashes Python.
-# detect_peaks (used by the Benedetti procedure) imports it.
-from pyCGM2.Signal.detect_peaks import detect_peaks  # noqa: F401
-
 from pyCGM2.Utils import files
 
 try:
-    from pyCGM2.Mek.mek import mekInit
-    from pyCGM2.Mek.mek import mekDiscretePoints
+    from pyCGM2.Lib.mek import discretePoints
 except ImportError as e:
     LOGGER.logger.error(f"Error importing Mek modules: {e}. Mek functionalities will not be available.")
     raise e
 
-
-PROCEDURES = {
-    mekDiscretePoints.BenedettiProcedure.NAME: mekDiscretePoints.BenedettiProcedure,
-    mekDiscretePoints.MaxMinProcedure.NAME: mekDiscretePoints.MaxMinProcedure,
-    mekDiscretePoints.GoldbergProcedure.NAME: mekDiscretePoints.GoldbergProcedure,
-}
-
-
-def _conditionGroups(root, session: Optional[str] = None, analysisId: Optional[int] = None,
-                     conditions: Optional[List[str]] = None):
-    """Yield ``(session, analysis, condition, group)`` for every condition group of the store.
-
-    A condition group is a child of an ``Analysis`` group that holds a ``Normalize`` group
-    (``Poses`` is therefore skipped).
-
-    Args:
-        root: moveck root group.
-        session (str, optional): Keep only this session (e.g. ``"Session 1"``).
-        analysisId (int, optional): Keep only ``Analysis {analysisId}``.
-        conditions (List[str], optional): Keep only these conditions.
-    """
-    for sessionName in sorted(root.list_group_children_name()):
-        if session is not None and sessionName != session:
-            continue
-        sessionGroup = root.retrieve_group(sessionName)
-        for analysisName in sorted(sessionGroup.list_group_children_name()):
-            if analysisId is not None and analysisName != f"Analysis {analysisId}":
-                continue
-            analysisGroup = sessionGroup.retrieve_group(analysisName)
-            for conditionName in sorted(analysisGroup.list_group_children_name()):
-                if conditions and conditionName not in conditions:
-                    continue
-                conditionGroup = analysisGroup.retrieve_group(conditionName)
-                if conditionGroup.exists_group("Normalize"):
-                    yield sessionName, analysisName, conditionName, conditionGroup
-
-
-def computeDiscretePoints(h5pathFile: str, procedures: List[str], ipp: Optional[str] = None,
-                          session: Optional[str] = None, analysisId: Optional[int] = None,
-                          conditions: Optional[List[str]] = None) -> Dict[str, pd.DataFrame]:
-    """Compute the discrete points of a data store.
-
-    Args:
-        h5pathFile (str): Path of the ``{ipp}-storage.h5`` file.
-        procedures (List[str]): Procedure names (keys of ``PROCEDURES``).
-        ipp (str, optional): Patient identifier, added as an ``Ipp`` column.
-        session (str, optional): Keep only this session.
-        analysisId (int, optional): Keep only this analysis.
-        conditions (List[str], optional): Keep only these conditions.
-
-    Returns:
-        Dict[str, pd.DataFrame]: One DataFrame per procedure, with the ``Session``,
-        ``Analysis`` and ``Condition`` columns (and ``Ipp`` if given).
-    """
-    storage = mekInit.Storage(storagePathFile=h5pathFile, updateFlag=False)
-    root = storage.getStorage().root()
-
-    if session is not None and session not in root.list_group_children_name():
-        available = ", ".join(sorted(root.list_group_children_name()))
-        raise ValueError(f"[pyCGM2] - {session} not found in {h5pathFile}. Available: {available}")
-
-    frames = {name: [] for name in procedures}
-    for sessionName, analysisName, conditionName, group in _conditionGroups(root, session, analysisId, conditions):
-        LOGGER.logger.info(f"discrete points: {sessionName} - {analysisName} - {conditionName}")
-        condExpInfo = {"Session": sessionName, "Analysis": analysisName, "Condition": conditionName}
-        subjInfo = {"Ipp": ipp} if ipp is not None else None
-        for name in procedures:
-            dpf = mekDiscretePoints.DiscretePointsFilter(PROCEDURES[name](), group,
-                                                         subjInfo=subjInfo, condExpInfo=condExpInfo)
-            frames[name].append(dpf.getOutput())
-
-    out = {}
-    for name, dfs in frames.items():
-        if dfs == []:
-            LOGGER.logger.warning(f"no condition found for the procedure {name}")
-            continue
-        out[name] = pd.concat(dfs, ignore_index=True)
-    return out
+PROCEDURES = discretePoints.PROCEDURES
 
 
 def writeOutput(dataframes: Dict[str, pd.DataFrame], outputPathFile: str) -> List[str]:
@@ -246,8 +164,8 @@ def main(args=None):
     if not os.path.isfile(h5pathFile):
         raise FileNotFoundError(f"[pyCGM2] - storage file not found: {h5pathFile}")
 
-    dataframes = computeDiscretePoints(h5pathFile, procedures, ipp=ipp, session=session,
-                                       analysisId=analysisId, conditions=conditions)
+    dataframes = discretePoints.discretePoints(h5pathFile, procedures, ipp=ipp, session=session,
+                                               analysisId=analysisId, conditions=conditions)
     if dataframes == {}:
         LOGGER.logger.warning("no discrete points computed, nothing written")
         return []
