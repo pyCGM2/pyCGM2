@@ -128,3 +128,7 @@ commandExample
 pyCGM2/Settings/templates/cgm#i-settings.tpl
 
 docs/superpowers
+.claude
+.idea
+users
+virtualEnvs
