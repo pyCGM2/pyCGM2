@@ -79,3 +79,51 @@ def gatherCycles(data_group,label):
 
     return array_3d,list_of_attrs
 
+
+
+def gatherCyclesByTrial(conditionGroup, family, label):
+    """Gather the normalised cycles of a label, keeping trial name and cycle index.
+
+    Walks ``Normalize/{family}/{trial}/{label}/Cycle{i}`` of a condition group.
+
+    Args:
+        conditionGroup: moveck condition group (the one holding ``Normalize``).
+        family (str): Path under ``Normalize`` (e.g. ``"Kinematics/Angles"``).
+        label (str): Label of the variable (e.g. ``"LKneeAngles"``).
+
+    Returns:
+        List[Tuple[str, int, np.ndarray, dict]]: ``(trialName, cycleIndex, values, attrs)``
+        sorted by trial name then cycle index. ``values`` is (101, n). 0-d numeric
+        attributes are converted to Python ``int``/``float``. Empty if the family
+        or the label is missing in every trial.
+    """
+    familyPath = "Normalize/" + family.strip("/")
+    if not conditionGroup.exists_group(familyPath):
+        return []
+    familyGroup = conditionGroup.retrieve_group(familyPath)
+
+    out = []
+    for trialName in sorted(familyGroup.list_group_children_name()):
+        trialGroup = familyGroup.retrieve_group(trialName)
+        if not trialGroup.exists_group(label):
+            continue
+        labelGroup = trialGroup.retrieve_group(label)
+        cycles = []
+        for setName in labelGroup.list_set_children_name():
+            if not setName.startswith("Cycle"):
+                continue
+            try:
+                index = int(setName[len("Cycle"):])
+            except ValueError:
+                continue
+            cycles.append((index, setName))
+        for index, setName in sorted(cycles):
+            setObj = labelGroup.retrieve_set(setName)
+            attrs = {}
+            for attrName in setObj.list_attributes_name():
+                value = setObj.retrieve_attribute(attrName).read()
+                if isinstance(value, np.ndarray) and value.ndim == 0:
+                    value = value.item()
+                attrs[attrName] = value
+            out.append((trialName, index, setObj.read(), attrs))
+    return out
