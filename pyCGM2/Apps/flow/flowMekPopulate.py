@@ -148,6 +148,8 @@ def _populate_storage(h5pathFile, h5pathFileOut, updateMode, userSettings, userS
 
             LOGGER.logger.info(f"✅ Session : { session_dir}-analysis {analysisId}-condition {condition}  processed successfully")
 
+    return storage
+
 
 def _push_to_server(src, ipp, h5fileOut):
     """Copy the h5 file to the flow push folder of the server.
@@ -260,11 +262,16 @@ def main(args=None):
         h5pathFile = None
 
 
-    _populate_storage(h5pathFile, h5pathFileOut, updateMode, userSettings, userSettingsFile,
-                      data_path, processedPath, session_dir, analysisId, modelVersion, forcedConditions)
+    storage = _populate_storage(h5pathFile, h5pathFileOut, updateMode, userSettings, userSettingsFile,
+                                data_path, processedPath, session_dir, analysisId, modelVersion, forcedConditions)
 
-    # moveck has no close(): force the destruction of the data store to release the h5 file
-    gc.collect()
+    if updateMode:
+        # moveck has no close(): in update mode the h5 file stays open, so the data store
+        # is destroyed to release it before the copy to the server
+        del storage
+        gc.collect()
+    # otherwise the data store lives in memory and was written with dump(): nothing to release,
+    # it is kept alive until the end of the process
 
 
     # file copied to server
