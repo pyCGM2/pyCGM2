@@ -2,9 +2,11 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import pyCGM2  # must be imported before moveck
+from pyCGM2.Mek.lib import mekLib
 # the old modules pull detect_peaks -> matplotlib, which crashes if moveck is loaded first
 from pyCGM2.Processing.JointPatterns import jointPatternFilters  # noqa: F401  (avoids a circular import)
 from pyCGM2.Processing.JointPatterns import jointPatternProcedures
@@ -199,3 +201,249 @@ def test_representativeCurve_uses_own_cycle_phases():
     assert (c.trial, c.cycle) == ("t1", 1)
     c0 = mekJointPatterns.representativeCurve(g, FAM, "L", ("t1", 0))
     assert c0.phases["DS1"] == [0, 10]
+
+
+def test_applyMethod_threshold_boundary_count_times_100():
+    values = np.array([1.0] * 29 + [-1.0] * 71)     # 29 of 100 above 0
+    assert mekJointPatterns.applyMethod(values, "threshold", "0,greater,29", 0) == "True"
+    assert mekJointPatterns.applyMethod(values, "threshold", "0,greater,30", 0) == "False"
+
+
+@pytest.mark.parametrize("method,args", [
+    ("mean", "0"), ("range", "0"), ("threshold", "0,greater,10"), ("timing-min", "0"), ("peak", "20,0"),
+])
+def test_applyMethod_empty_window_is_NA(method, args):
+    assert mekJointPatterns.applyMethod(np.array([]), method, args, 0) == "NA"
+
+
+# ---------------------------------------------------------------- procedure and filter
+
+RULES = pyCGM2.PYCGM2_SETTINGS_FOLDER + "jointPatterns/Nieuwenhuys2017.xlsx"
+SUCCESS = {"TRUE", "FALSE", "partial-primary", "partial-secondary"}
+DATA_COLUMNS = ["Id", "Domain", "status [lesser,within,greater]", "Label", "Context", "Variable",
+                "derivate", "Plan", "CyclePeriod", "Method", "MethodArgument", "Ranges", "notes"]
+
+
+def _writeRules(path, dataRows, patternRows):
+    data = pd.DataFrame(dataRows, columns=DATA_COLUMNS)
+    patterns = pd.DataFrame(patternRows, columns=["Id", "Plane", "Joint", "Context", "Phase", "Pattern",
+                                                  "Criteria", "description", "notes"])
+    with pd.ExcelWriter(str(path)) as writer:
+        data.to_excel(writer, sheet_name="data", index=False)
+        patterns.to_excel(writer, sheet_name="patterns", index=False)
+    return str(path)
+
+
+def _rule(ide, cyclePeriod="ST", method="mean", args=None, domain="Kinematics", variable="LKneeAngles"):
+    return [ide, domain, "decrease,normal,increase", "x", "Left", variable, 0, 0, cyclePeriod, method, args,
+            "-100,100", None]
+
+
+def _conditionGroup(label="LKneeAngles", family=FAM):
+    """A fake condition group with one Left cycle (ramp 0..100) on one trial."""
+    cycle = FakeSet(np.arange(101, dtype=float).reshape(101, 1),
+                    {"footOff": 60, "controlateral_footOff": 10, "controlateral_footStrike": 50})
+    return _makeGroup(family, label, [("t1", 0, cycle)])
+
+
+def test_procedure_rejects_unknown_curve():
+    with pytest.raises(ValueError, match="curve"):
+        mekJointPatterns.XlsJointPatternProcedure(RULES, curve="perCycle")
+
+
+def test_interpretCriteria_unchanged():
+    patterns = pd.ExcelFile(RULES).parse("patterns")
+    assert len(patterns) == 84
+    for criteria in patterns["Criteria"]:
+        assert (mekJointPatterns.JointPatternFilter.interpretCriteria(criteria)
+                == jointPatternFilters.JointPatternFilter.interpretCriteria(criteria))
+
+
+def test_unknown_criteria_id_raises(tmp_path):
+    xls = _writeRules(tmp_path / "rules.xlsx", [_rule(1)],
+                      [[1, "p", "j", "Left", None, "pat", "#1[normal]+#999[increase]", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    proc.detectValue(_conditionGroup())
+    with pytest.raises(ValueError, match="999"):
+        proc.detectPattern()
+
+
+def test_detectValue_on_fake_group(tmp_path):
+    xls = _writeRules(tmp_path / "rules.xlsx",
+                      [_rule(1, "ST", "max"),                 # [0, 60] -> 60
+                       _rule(2, "DS2", "min"),                # [50, 60] -> 50 (DS2 accepted)
+                       _rule(3, "SW->DS1", "mean"),           # [60, 10]: empty window -> NA
+                       _rule(4, "XYZ", "mean"),               # unknown CyclePeriod -> NA
+                       _rule(5, "ST", "mean", domain="Foo"),  # unknown Domain -> NA
+                       _rule(6, "ST", "min", domain="Kinetics", variable="LKneeMoment"),  # absent -> NA
+                       _rule(7, "CYCLE", "threshold", "50,greater,50")],                  # 50 of 101 > 50
+                      [[1, "p", "j", "Left", None, "a", "#1[normal]+#2[normal]", None, None],
+                       [2, "p", "j", "Left", None, "b", "#1[increase]", None, None],
+                       [3, "p", "j", "Left", None, "c", "#1[normal]+(#3[normal]|#2[normal],1)", None, None],
+                       [4, "p", "j", "Left", None, "d", "#3[normal]+(#2[normal],1)", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    values = proc.detectValue(_conditionGroup())
+    assert list(values["Value"][:2]) == [60, 50]
+    assert list(values["ValueStatus"][:2]) == ["normal", "normal"]
+    assert list(values["Value"][2:6]) == ["NA"] * 4 and list(values["ValueStatus"][2:6]) == ["NA"] * 4
+    assert values["Value"][6] == "False" and values["ValueStatus"][6] == "False"
+    assert "Trial" not in values.columns and proc.data is values
+    patterns = proc.detectPattern()
+    assert list(patterns["Success"]) == ["TRUE", "FALSE", "TRUE", "partial-secondary"]
+    assert proc.patterns is patterns
+
+
+def test_filter_on_fake_group(tmp_path):
+    xls = _writeRules(tmp_path / "rules.xlsx", [_rule(1, "ST", "max")],
+                      [[1, "p", "j", "Left", None, "a", "#1[normal]", None, None],
+                       [2, "p", "j", "Left", None, "b", "#1[increase]", None, None]])
+    filt = mekJointPatterns.JointPatternFilter(mekJointPatterns.XlsJointPatternProcedure(xls), _conditionGroup())
+    assert filt.getValues()["Value"][0] == 60
+    assert list(filt.getPatterns()["Success"]) == ["TRUE", "FALSE"]
+    assert list(filt.getPatterns(filter=True)["Pattern"]) == ["a"]
+    with pytest.raises(ValueError, match="Normalize"):
+        mekJointPatterns.JointPatternFilter(mekJointPatterns.XlsJointPatternProcedure(xls), FakeGroup()).getValues()
+
+
+# ---------------------------------------------------------------- sample store
+
+@pytest.fixture(scope="module")
+def ds():
+    from pyCGM2.Mek.mek import mekInit
+    return mekInit.Storage(storagePathFile=str(SAMPLE_H5), updateFlag=False).getStorage()
+
+
+@pytest.fixture(scope="module")
+def storage_group(ds):
+    """Return a function opening a group (e.g. a condition) of the sample store."""
+    def _open(path: str):
+        return ds.root().retrieve_group(path)
+    return _open
+
+
+@needs_moveck
+def test_filter_rejects_non_condition_group(storage_group):
+    filt = mekJointPatterns.JointPatternFilter(mekJointPatterns.XlsJointPatternProcedure(RULES),
+                                               storage_group("Session 1/Analysis 1"))
+    with pytest.raises(ValueError, match="Normalize"):
+        filt.getValues()
+    with pytest.raises(ValueError, match="Normalize"):
+        filt.getPatterns()
+
+
+class _Stats:
+    def __init__(self):
+        self.data = {}
+        self.pst = {}
+
+
+class _StubAnalysis:
+    def __init__(self):
+        self.kinematicStats = _Stats()
+        self.kineticStats = _Stats()
+
+
+def _phaseMeans(group, family, label):
+    """The phase means meanCurve uses: stance/swing on all cycles, the others on contralateral-valid ones."""
+    pv = [mekJointPatterns.cyclePhaseValues(g[3])
+          for g in mekLib.gatherCyclesByTrial(group, family, label)]
+    valid = [p for p in pv if p["contralateralValid"]]
+    out = {name: float(np.mean([p[name] for p in pv])) for name in ("stancePhase", "swingPhase")}
+    out.update({name: float(np.mean([p[name] for p in valid]))
+                for name in ("doubleStance1", "doubleStance2", "simpleStance")})
+    return out
+
+
+def _phasesOf(means):
+    return mekJointPatterns.phasesFromValues(means["stancePhase"], means["doubleStance1"],
+                                             means["doubleStance2"], means["simpleStance"],
+                                             means["swingPhase"])
+
+
+@needs_moveck
+def test_mean_mode_matches_old_module_on_sample(storage_group):
+    group = storage_group("Session 1/Analysis 1/Condition1")
+    rules = pd.ExcelFile(RULES).parse("data")
+
+    analysis = _StubAnalysis()
+    kneePhases = {}
+    for domain, stats, kinematicLabel in (("Kinematics", analysis.kinematicStats, "KneeAngles"),
+                                          ("Kinetics", analysis.kineticStats, "KneeMoment")):
+        for ctx in ("Left", "Right"):
+            knee = ctx[0] + kinematicLabel
+            means = _phaseMeans(group, mekJointPatterns.familyOf(domain, knee), knee)
+            for name, value in means.items():
+                stats.pst[name, ctx] = {"mean": value}
+            kneePhases[domain, ctx] = _phasesOf(means)
+    for _, row in rules.iterrows():
+        family = mekJointPatterns.familyOf(row["Domain"], row["Variable"])
+        curve = mekJointPatterns.meanCurve(group, family, row["Variable"])
+        stats = analysis.kinematicStats if row["Domain"] == "Kinematics" else analysis.kineticStats
+        stats.data[row["Variable"], row["Context"]] = {"mean": curve.values}
+
+    old = jointPatternProcedures.XlsJointPatternProcedure(RULES).detectValue(analysis)
+    new = mekJointPatterns.XlsJointPatternProcedure(RULES).detectValue(group)
+
+    compared = 0
+    for i, row in rules.iterrows():
+        if row["Method"] == "threshold" or row["CyclePeriod"] == "DS2":
+            continue
+        family = mekJointPatterns.familyOf(row["Domain"], row["Variable"])
+        ownPhases = _phasesOf(_phaseMeans(group, family, row["Variable"]))
+        if ownPhases != kneePhases[row["Domain"], row["Context"]]:
+            continue  # the old module uses one pst per domain and context
+        o, n = old["Value"][i], new["Value"][i]
+        if isinstance(o, str):
+            assert n == o, (row["Id"], o, n)
+        else:
+            assert np.isclose(float(n), float(o)), (row["Id"], o, n)
+        assert new["ValueStatus"][i] == old["ValueStatus"][i] or old["ValueStatus"][i] is None, row["Id"]
+        compared += 1
+    print("old-module comparison: %i rows compared" % compared)
+    assert compared >= 30
+
+
+class _HideKinetics:
+    """Proxy of a moveck group hiding ``Normalize/Kinetics`` (a condition without kinetics).
+
+    The sample store has no such condition: Session 3/Analysis 1/Condition2 lacks only
+    ``Kinetics/Forces``, its ``Moments`` and ``Powers`` are present.
+    """
+
+    def __init__(self, group):
+        self._group = group
+
+    def exists_group(self, path):
+        if path.strip("/").startswith("Normalize/Kinetics"):
+            return False
+        return self._group.exists_group(path)
+
+    def __getattr__(self, name):
+        return getattr(self._group, name)
+
+
+@needs_moveck
+def test_missing_variable_gives_NA_and_patterns_still_run(storage_group):
+    group = _HideKinetics(storage_group("Session 3/Analysis 1/Condition2"))
+    filt = mekJointPatterns.JointPatternFilter(mekJointPatterns.XlsJointPatternProcedure(RULES), group)
+    values = filt.getValues()
+    kinetics = values[values["Domain"] == "Kinetics"]
+    assert len(kinetics) > 0 and (kinetics["Value"] == "NA").all() and (kinetics["ValueStatus"] == "NA").all()
+    patterns = filt.getPatterns()
+    assert len(patterns) == 84 and set(patterns["Success"]) <= SUCCESS
+
+
+@needs_moveck
+def test_representative_mode_adds_trial_cycle(storage_group):
+    from pyCGM2.Mek.mek import mekRepresentative
+    group = storage_group("Session 1/Analysis 1/Condition1")
+    proc = mekRepresentative.Sangeux2015Procedure()
+    proc.setDefaultData()
+    keys = mekRepresentative.RepresentativeCycleFilter(group, proc).run()
+
+    values = mekJointPatterns.XlsJointPatternProcedure(RULES, curve="representative").detectValue(group)
+    left = values[values["Context"] == "Left"]
+    assert (left["Trial"] == keys["Left"][0]).all() and (left["Cycle"] == keys["Left"][1]).all()
+    right = values[values["Context"] == "Right"]
+    assert (right["Trial"] == keys["Right"][0]).all() and (right["Cycle"] == keys["Right"][1]).all()
+    assert (values["Value"] != "NA").sum() > 0

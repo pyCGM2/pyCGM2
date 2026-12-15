@@ -2,9 +2,20 @@
 This module evaluates the joint-pattern rules (Excel files such as ``Nieuwenhuys2017``)
 on the condition groups of a moveck data store (``{ipp}-storage.h5``).
 
-It is the Mek port of ``pyCGM2.Processing.JointPatterns``. This first part holds the pure
-helpers: the cycle phases, the frame limits of a ``CyclePeriod``, the methods applied to a
-curve and the status of a value.
+It is the Mek port of ``pyCGM2.Processing.JointPatterns``:
+
+- pure helpers: the cycle phases, the frame limits of a ``CyclePeriod``, the methods applied
+  to a curve and the status of a value;
+- curve readers (`meanCurve`, `representativeCurve`) built on ``mekLib.gatherCyclesByTrial``;
+- `XlsJointPatternProcedure` and `JointPatternFilter`, with the API of the old module but
+  taking a moveck condition group (e.g. ``Session 1/Analysis 1/Condition1``) instead of an
+  ``Analysis`` instance.
+
+The rules are evaluated on the mean curve of the condition (``curve="mean"``, default) or on
+the representative cycle of each context (``curve="representative"``, Sangeux 2015). The
+differences from the old module are listed in `XlsJointPatternProcedure`.
+
+Nothing is written to the data store.
 
 The phases the old module reads from ``Analysis.*Stats.pst`` come from the attributes of
 each cycle (in % of the cycle):
@@ -20,15 +31,23 @@ References:
     Statistical Parametric Mapping to Identify Differences between Consensus-Based Joint
     Patterns during Gait in Children with Cerebral Palsy. PLoS ONE, 12(1): e0169834.
 """
+import re
 from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
+import pandas as pd
 
 import pyCGM2
+from pyCGM2.Math import derivation
 from pyCGM2.Mek.lib import mekLib
+from pyCGM2.Mek.mek import mekRepresentative
+from pyCGM2.Mek.mek.mekDiscretePoints import checkConditionGroup
 LOGGER = pyCGM2.LOGGER
 
 _CONTRALATERAL_PHASES = ("DS1", "SS", "eSS", "mSS", "lSS", "DS2")
+_PHASES = ("ST", "SW", "eSW", "mSW", "lSW") + _CONTRALATERAL_PHASES
+CURVES = ("mean", "representative")
+SUCCESS_VALUES = ("TRUE", "partial-primary", "partial-secondary")
 
 
 def _attr(attrs: dict, name: str) -> float:
@@ -121,8 +140,10 @@ def frameLimits(cyclePeriod: str, phases: Dict[str, List[int]]) -> Optional[List
 def applyMethod(values: np.ndarray, method: str, args, frame0: int):
     """Apply a rule method to a curve.
 
-    Same methods as ``XlsJointPatternProcedure._applyMethod``, except ``threshold`` where
-    the percentage is ``count / n * 100``.
+    Same methods as the old ``XlsJointPatternProcedure._applyMethod``, except:
+
+    - ``threshold``: the percentage is ``count * 100.0 / n`` (old: ``(count/n)/100``);
+    - an empty window gives ``"NA"`` (old: exception or NaN).
 
     Args:
         values (np.ndarray): curve samples of the cycle period.
@@ -133,6 +154,8 @@ def applyMethod(values: np.ndarray, method: str, args, frame0: int):
     Returns:
         a number, ``"True"``/``"False"`` or ``"NA"``.
     """
+    if len(values) == 0:
+        return "NA"
     if method == "mean":
         val = np.mean(values)
     elif method == "range":
@@ -155,7 +178,7 @@ def applyMethod(values: np.ndarray, method: str, args, frame0: int):
             count = int(np.sum(np.asarray(values) < thr))
         else:
             count = 0
-        percentage = count / n * 100
+        percentage = count * 100.0 / n  # not count / n * 100: 29/100*100 < 29
         val = "True" if percentage >= float(a[2]) else "False"
     elif method == "getValue":
         val = values[int(args)]
@@ -291,3 +314,325 @@ def representativeCurve(group, family: str, label: str, key: Tuple[str, int]) ->
         return Curve(np.asarray(values, dtype=float), phases, trial=trial, cycle=cycle)
     LOGGER.logger.warning("[pyCGM2] - representative cycle %s not found for %s" % (str(tuple(key)), label))
     return None
+
+
+def _isKnownCyclePeriod(cyclePeriod: str) -> bool:
+    if cyclePeriod == "CYCLE":
+        return True
+    if "->" in cyclePeriod:
+        return all(p in _PHASES for p in cyclePeriod.split("->", 1))
+    return cyclePeriod in _PHASES
+
+
+class JointPatternProcedure(object):
+    """Base class of the joint-pattern procedures."""
+
+    def __init__(self):
+        pass
+
+
+class XlsJointPatternProcedure(JointPatternProcedure):
+    """Joint patterns from an Excel rules file (sheets ``data`` and ``patterns``).
+
+    For each row of the ``data`` sheet, the curve of ``Variable`` (+ ``pointSuffix``) is read
+    from the condition group (``Kinematics`` → ``Normalize/Kinematics/Angles``; ``Kinetics`` →
+    ``Normalize/Kinetics/Powers`` for a ``*Power`` variable, else ``Normalize/Kinetics/Moments``),
+    the window of ``CyclePeriod`` is cut (``[f0 : f1+1, Plan]``, after the ``derivate``-order
+    finite difference) and ``Method`` is applied. ``Value`` is ``"NA"`` when it cannot be
+    computed (a warning is logged), and then ``ValueStatus`` is ``"NA"`` too.
+
+    Curve modes:
+
+    - ``"mean"``: the ``nanmean`` of the label's cycles; the phases are the means over the same
+      cycles of the per-cycle phase values (contralateral phases over the contralateral-valid
+      cycles only), see `meanCurve`.
+    - ``"representative"``: the representative cycle of the row's ``Context``
+      (``mekRepresentative.Sangeux2015Procedure.setDefaultData``, labels + ``pointSuffix``), with
+      its own phases. The value table gets ``Trial`` and ``Cycle`` columns (``"NA"`` when the
+      context has no representative cycle).
+
+    Deliberate differences from ``pyCGM2.Processing.JointPatterns.jointPatternProcedures``:
+
+    1. ``threshold``: ``percentage = count * 100.0 / n``, compared to the argument (in %). The old
+       ``(count/n)/100`` made the 22 Nieuwenhuys2017 ``threshold`` rules always ``"False"``: this
+       changes the old results.
+    2. Status: ``value < lo`` → lesser, ``lo <= value <= hi`` → within, ``value > hi`` → greater.
+       The old code returned ``None`` on a bound.
+    3. ``DS2`` is accepted as a ``CyclePeriod``.
+    4. An unknown ``CyclePeriod`` or ``Domain`` gives ``"NA"`` and a warning. The old code raised
+       ``UnboundLocalError``.
+    5. An ``Id`` in ``Criteria`` absent from the ``data`` sheet raises
+       ``ValueError("[pyCGM2] - pattern <pattern Id>: criteria id <ide> not found in data sheet")``.
+    6. The ``"NA"`` test uses ``!=``, not ``is not``.
+    7. Mean mode: a phase needing contralateral events is computed only from the
+       contralateral-valid cycles. If there are none, a rule on ``DS1``, ``SS``, ``eSS``, ``mSS``,
+       ``lSS``, ``DS2`` (or a ``a->b`` range using one of them) gives ``"NA"`` with a warning.
+    8. An empty window (e.g. a range ``a->b`` whose start is after its end) gives ``"NA"``
+       (the old code raised or returned NaN).
+
+    Args:
+        xlsFile (str): path of the rules file.
+        pointSuffix (Optional[str]): suffix of the model outputs (labels become ``label_suffix``).
+        curve (str): ``"mean"`` (default) or ``"representative"``.
+
+    Attributes:
+        data (pd.DataFrame): output of the last `detectValue`.
+        patterns (pd.DataFrame): output of the last `detectPattern`.
+
+    Raises:
+        ValueError: If ``curve`` is not ``"mean"`` or ``"representative"``.
+    """
+
+    def __init__(self, xlsFile: str, pointSuffix: Optional[str] = None, curve: str = "mean"):
+        super(XlsJointPatternProcedure, self).__init__()
+        if curve not in CURVES:
+            raise ValueError("[pyCGM2] - curve [%s] unknown: %s expected" % (curve, " or ".join(CURVES)))
+        self.pointSuffix = ("_" + pointSuffix) if pointSuffix is not None else ""
+        self.curve = curve
+        self.m_xls = pd.ExcelFile(xlsFile)
+        self.data = None
+        self.patterns = None
+
+    def _representativeKeys(self, group) -> Dict[str, Tuple[str, int]]:
+        proc = mekRepresentative.Sangeux2015Procedure()
+        proc.setDefaultData()
+        if self.pointSuffix:
+            for context in proc.m_data:
+                proc.m_data[context] = [[label + self.pointSuffix, axes] for label, axes in proc.m_data[context]]
+        return mekRepresentative.RepresentativeCycleFilter(group, proc).run()
+
+    def _value(self, index, row, variable: str, curve: Optional[Curve]):
+        """Value of a row (or ``"NA"``, with a warning)."""
+        if curve is None:
+            LOGGER.logger.warning("[pyCGM2] - row (%i): no curve for [%s,%s]" % (index, variable, row["Context"]))
+            return "NA"
+
+        cyclePeriod = str(row["CyclePeriod"])
+        frames = frameLimits(cyclePeriod, curve.phases)
+        if frames is None:
+            if _isKnownCyclePeriod(cyclePeriod):
+                LOGGER.logger.warning("[pyCGM2] - row (%i): CyclePeriod [%s] needs contralateral events, "
+                                      "not available for [%s,%s]" % (index, cyclePeriod, variable, row["Context"]))
+            else:
+                LOGGER.logger.warning("[pyCGM2] - row (%i): CyclePeriod [%s] unknown" % (index, cyclePeriod))
+            return "NA"
+
+        derivate = int(row["derivate"])
+        if derivate == 0:
+            dataArray = curve.values
+        elif derivate == 1:
+            dataArray = derivation.firstOrderFiniteDifference(curve.values, 1)
+        elif derivate == 2:
+            dataArray = derivation.secondOrderFiniteDifference(curve.values, 1)
+        else:
+            LOGGER.logger.warning("[pyCGM2] - row (%i): derivate [%i] unknown" % (index, derivate))
+            return "NA"
+
+        plan = int(row["Plan"])
+        if plan >= dataArray.shape[1]:
+            LOGGER.logger.warning("[pyCGM2] - row (%i): Plan [%i] out of range for [%s]" % (index, plan, variable))
+            return "NA"
+        values = dataArray[frames[0]:frames[1] + 1, plan]
+        if values.shape[0] == 0:
+            LOGGER.logger.warning("[pyCGM2] - row (%i): empty window %s for CyclePeriod [%s]"
+                                  % (index, frames, cyclePeriod))
+            return "NA"
+        return applyMethod(values, row["Method"], row["MethodArgument"], frames[0])
+
+    def detectValue(self, group) -> pd.DataFrame:
+        """Compute the value and the status of each row of the ``data`` sheet.
+
+        Args:
+            group: moveck condition group (e.g. ``Session 1/Analysis 1/Condition1``).
+
+        Returns:
+            pd.DataFrame: the ``data`` sheet plus ``Value`` and ``ValueStatus`` (and ``Trial``,
+            ``Cycle`` in representative mode).
+
+        Raises:
+            ValueError: If the group is not a condition group.
+        """
+        checkConditionGroup(group)
+        xlsData = self.m_xls.parse("data")
+        xlsData["Value"] = "NA"
+        xlsData["ValueStatus"] = "NA"
+
+        keys = {}
+        if self.curve == "representative":
+            xlsData["Trial"] = "NA"
+            xlsData["Cycle"] = "NA"
+            keys = self._representativeKeys(group)
+
+        curves = {}  # (family, variable[, key]) -> Optional[Curve], read once per call
+        for index in xlsData.index:
+            row = xlsData.loc[index]
+            context = row["Context"]
+            variable = row["Variable"] + self.pointSuffix
+
+            value = "NA"
+            family = familyOf(row["Domain"], variable)
+            if family is None:
+                LOGGER.logger.warning("[pyCGM2] - row (%i): Domain [%s] unknown" % (index, row["Domain"]))
+            elif self.curve == "mean":
+                if (family, variable) not in curves:
+                    curves[family, variable] = meanCurve(group, family, variable)
+                value = self._value(index, row, variable, curves[family, variable])
+            else:
+                key = keys.get(context)
+                if key is None:
+                    LOGGER.logger.warning("[pyCGM2] - row (%i): no representative cycle for context [%s]"
+                                          % (index, context))
+                else:
+                    xlsData.at[index, "Trial"] = key[0]
+                    xlsData.at[index, "Cycle"] = key[1]
+                    cacheKey = (family, variable, key)
+                    if cacheKey not in curves:
+                        curves[cacheKey] = representativeCurve(group, family, variable, key)
+                    value = self._value(index, row, variable, curves[cacheKey])
+
+            if isinstance(value, str) and value == "NA":
+                valueStatus = "NA"
+            elif isinstance(value, str):  # "True" / "False"
+                valueStatus = value
+            else:
+                valueStatus = applyStatus(value, row["Ranges"], row["status [lesser,within,greater]"])
+
+            xlsData.at[index, "Value"] = value
+            xlsData.at[index, "ValueStatus"] = valueStatus
+
+        self.data = xlsData
+        return xlsData
+
+    def _status(self, patternId, ide: int):
+        rowData = self.data[self.data["Id"] == ide]
+        if rowData.empty:
+            raise ValueError("[pyCGM2] - pattern %s: criteria id %s not found in data sheet" % (patternId, ide))
+        return rowData["ValueStatus"].iloc[0]
+
+    def detectPattern(self) -> pd.DataFrame:
+        """Evaluate the ``patterns`` sheet on the statuses of the last `detectValue`.
+
+        Returns:
+            pd.DataFrame: the ``patterns`` sheet plus ``Success`` (``TRUE``, ``FALSE``,
+            ``partial-primary`` or ``partial-secondary``).
+
+        Raises:
+            ValueError: If `detectValue` was not called, or a criteria ``Id`` is absent from the
+                ``data`` sheet.
+        """
+        if self.data is None:
+            raise ValueError("[pyCGM2] - call detectValue before detectPattern")
+        xlsPatterns = self.m_xls.parse("patterns")
+        xlsPatterns["Success"] = "NA"
+
+        for index in xlsPatterns.index:
+            row = xlsPatterns.loc[index]
+            patternId = row["Id"]
+            primaries, secondaries = JointPatternFilter.interpretCriteria(row["Criteria"])
+
+            flag1 = True
+            if primaries != []:
+                count = 0
+                for dict1It in primaries:
+                    if self._status(patternId, dict1It["ide"]) == dict1It["status"]:
+                        count += 1
+                flag1 = count == len(primaries)
+
+            flag2 = True
+            if secondaries != []:
+                for it in secondaries:
+                    count = 0
+                    for dict2It in it["case"]:
+                        if self._status(patternId, dict2It["ide"]) == dict2It["status"]:
+                            count += 1
+                    if count < it["score"]:
+                        flag2 = False
+                        break
+
+            if secondaries == []:
+                success = "TRUE" if flag1 else "FALSE"
+            elif primaries == []:
+                success = "TRUE" if flag2 else "FALSE"
+            elif flag1 and flag2:
+                success = "TRUE"
+            elif flag1:
+                success = "partial-primary"
+            elif flag2:
+                success = "partial-secondary"
+            else:
+                success = "FALSE"
+            xlsPatterns.at[index, "Success"] = success
+
+        self.patterns = xlsPatterns
+        return self.patterns
+
+
+class JointPatternFilter(object):
+    """Filter running a joint-pattern procedure on a condition group.
+
+    Args:
+        jointPatternProcedure (JointPatternProcedure): procedure (e.g. `XlsJointPatternProcedure`).
+        group: moveck condition group (e.g. ``Session 1/Analysis 1/Condition1``).
+    """
+
+    def __init__(self, jointPatternProcedure: JointPatternProcedure, group):
+        self.m_procedure = jointPatternProcedure
+        self.m_group = group
+
+    @classmethod
+    def interpretCriteria(cls, criteria: str):
+        """Interpret the criteria of a pattern (parser of the old module, unchanged).
+
+        Args:
+            criteria (str): criteria (e.g. ``#1[normal]+(#3[increase]|#4[increase],1)``).
+
+        Returns:
+            Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]: primary and secondary criteria.
+        """
+        primaries = []
+        secondaries = []
+
+        criterias = criteria.split("+")
+        for it in criterias:
+            if "(" not in it:
+                status = re.findall(r"\[(.*?)\]", it)[0]
+                ide = re.findall(r"\#(\d{0,100})", it)[0]
+                primaries.append({'status': status, 'ide': int(ide)})
+            else:
+                bracket = re.findall(r"\((.*?)\)", it)[0]
+                score = re.findall(r",(\d{0,100})", bracket)[0]
+                dict2 = {"score": int(score), "case": []}
+                casesStr = re.findall("(.*?),", bracket)[0]
+                cases = casesStr.split("|")
+                for case in cases:
+                    status = re.findall(r"\[(.*?)\]", case)[0]
+                    ide = re.findall(r"\#(\d{0,100})", case)[0]
+                    dict2["case"].append({'status': status, 'ide': int(ide)})
+                secondaries.append(dict2)
+        return primaries, secondaries
+
+    def getValues(self) -> pd.DataFrame:
+        """Return the values (``data`` sheet plus ``Value``, ``ValueStatus``).
+
+        Raises:
+            ValueError: If the group is not a condition group.
+        """
+        checkConditionGroup(self.m_group)
+        return self.m_procedure.detectValue(self.m_group)
+
+    def getPatterns(self, filter: bool = False) -> pd.DataFrame:
+        """Return the patterns (``patterns`` sheet plus ``Success``).
+
+        Args:
+            filter (bool): keep only ``Success`` in ``TRUE``, ``partial-primary``,
+                ``partial-secondary``. Defaults to False.
+
+        Raises:
+            ValueError: If the group is not a condition group.
+        """
+        checkConditionGroup(self.m_group)
+        self.m_procedure.detectValue(self.m_group)
+        dataframePattern = self.m_procedure.detectPattern()
+        if not filter:
+            return dataframePattern
+        return dataframePattern.loc[dataframePattern["Success"].isin(SUCCESS_VALUES)]
