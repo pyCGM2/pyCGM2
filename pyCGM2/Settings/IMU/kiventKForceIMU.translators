@@ -10,7 +10,7 @@ Translators:
   Magneto.X: 11
   Magneto.Y: 12
   Magneto.Z: 13
-  Quaternion.X: 1
-  Quaternion.Y: 2
-  Quaternion.Z: 3
-  Quaternion.R: 4
+  Quaternion.X: 2
+  Quaternion.Y: 3
+  Quaternion.Z: 4
+  Quaternion.R: 1

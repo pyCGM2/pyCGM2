@@ -27,6 +27,8 @@ Filters
    
    ImuReaderFilter
    ImuMotionFilter
+   ImuAlignmentFilter
+   ImuAbsoluteAnglesFilter
    ImuRelativeAnglesFilter
 
 .. currentmodule:: pyCGM2.IMU.opensense.interface.opensenseFilters
@@ -70,8 +72,31 @@ motion
    ImuMotionProcedure
    QuaternionMotionProcedure
    GlobalAngleMotionProcedure
+   InertialMotionProcedure
    RealignedMotionProcedure
     
+alignment
+^^^^^^^^^
+
+.. currentmodule:: pyCGM2.IMU.Procedures.imuAlignmentProcedures
+.. autosummary::
+   :toctree: generated
+   :template: class.rst
+
+   ImuAlignmentProcedure
+   GravityAlignmentProcedure
+
+absolute angles
+^^^^^^^^^^^^^^^
+
+.. currentmodule:: pyCGM2.IMU.Procedures.absoluteImuAngleProcedures
+.. autosummary::
+   :toctree: generated
+   :template: class.rst
+
+   AbsoluteImuAnglesProcedure
+   VerticalAngleProcedure
+
 relative angles 
 ^^^^^^^^^^^^^^^
 

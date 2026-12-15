@@ -44,6 +44,9 @@ class Imu(object):
         self.m_properties = {}
         self.m_motion= []
 
+        # rotation matrix : aligned sensor <- raw sensor
+        self.m_alignment = np.eye(3)
+
         self.m_data =  pd.DataFrame()
 
     def reInit(self):
@@ -52,6 +55,25 @@ class Imu(object):
         self.m_acceleration = self._accel
         self.m_angularVelocity = self._angularVelocity
         self.m_magnetometer = self._mag
+
+        # the motion goes back to the raw axes of the sensor
+        for it in self.m_motion:
+            it.setRotation(np.dot(it.getRotation(),self.m_alignment))
+        self.m_alignment = np.eye(3)
+
+    def rotate(self,rotation:np.ndarray):
+        """
+        Change the axes of the sensor: acceleration, angular velocity, magnetometer and motion.
+
+        Args:
+            rotation (np.ndarray): Rotation matrix (new axes <- current axes).
+        """
+        self.m_acceleration = np.dot(self.m_acceleration,rotation.T)
+        self.m_angularVelocity = np.dot(self.m_angularVelocity,rotation.T)
+        self.m_magnetometer = np.dot(self.m_magnetometer,rotation.T)
+        for it in self.m_motion:
+            it.setRotation(np.dot(it.getRotation(),rotation.T))
+        self.m_alignment = np.dot(rotation,self.m_alignment)
 
     def update(self,newAccelValues:np.ndarray,newOmegaValues:np.ndarray,newMagValues:np.ndarray):
         """

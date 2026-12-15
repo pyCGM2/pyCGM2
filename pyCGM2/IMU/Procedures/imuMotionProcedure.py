@@ -2,6 +2,7 @@
 import numpy as np
 from pyCGM2.Model import frame
 from pyCGM2.IMU import imu
+from pyCGM2.IMU import imuTools
 
 class ImuMotionProcedure(object):
     """
@@ -61,6 +62,38 @@ class GlobalAngleMotionProcedure(ImuMotionProcedure):
             imuFrame.constructFromAnglesAxis(self.m_globalAngle[i,:])
             imuInstance.m_motion.append(imuFrame)
 
+
+
+class InertialMotionProcedure(ImuMotionProcedure):
+    """
+    Construct motion from the gyroscope and the accelerometer (Madgwick filter).
+
+    The Z axis of the global frame is vertical, its heading is arbitrary. The former motion is replaced.
+
+    Args:
+        gyroUnit (str): Unit of the angular velocity: ``"rad/s"`` (Blue Trident c3d) or ``"deg/s"`` (Blue Trident and Kinvent csv).
+        beta (float, optional): Weight of the accelerometer correction. Defaults to 0.05.
+    """
+    def __init__(self,gyroUnit:str,beta:float=0.05):
+        """Initializes the InertialMotionProcedure with the gyroscope unit and the accelerometer weight."""
+        super(InertialMotionProcedure, self).__init__()
+        imuTools.checkGyroUnit(gyroUnit)
+        self.m_gyroUnit = gyroUnit
+        self.m_beta = beta
+
+    def compute(self,imuInstance:imu.Imu):
+        """
+        Compute the procedure to create motion frames from the gyroscope and the accelerometer.
+
+        Args:
+            imuInstance (imu.Imu): An IMU instance whose motion frames will be replaced.
+        """
+        motion = []
+        for rotation in imuTools.computeInertialRotations(imuInstance,self.m_gyroUnit,beta=self.m_beta):
+            imuFrame=frame.Frame()
+            imuFrame.setRotation(rotation)
+            motion.append(imuFrame)
+        imuInstance.m_motion = motion
 
 
 class RealignedMotionProcedure(ImuMotionProcedure):
