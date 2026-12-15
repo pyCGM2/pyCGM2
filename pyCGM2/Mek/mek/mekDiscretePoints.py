@@ -650,6 +650,119 @@ class BenedettiProcedure(DiscretePointProcedure):
         return pd.DataFrame(series)
 
 
+# --- PROCEDURE ----
+
+class GoldbergProcedure(DiscretePointProcedure):
+    """
+    Implements discrete point extraction as recommended by Goldberg et al. (2006).
+
+    This procedure is particularly designed for knee kinetics and kinematics analysis.
+    The computations are those of ``Processing.DiscretePoints.GoldbergProcedure``; only the
+    data access changes. The knee angle cycles used with the knee moment cycles are the
+    ones matching them (same trial, same ``Cycle{i}``). A missing label is skipped.
+
+    Args:
+        pointSuffix (Optional[str]): Suffix to be added to model outputs.
+
+    References:
+        Goldberg, S. R., et al. (2006). Kinematic and kinetic factors that correlate with improved knee flexion
+        following treatment for stiff-knee gait. Journal of Biomechanics, 39(4), 689-698.
+    """
+
+    NAME = "Goldberg"
+
+    def __init__(self, pointSuffix: Optional[str] = None):
+        super(GoldbergProcedure, self).__init__()
+        self.pointSuffix = str("_" + pointSuffix) if pointSuffix is not None else ""
+
+    def detect(self, group) -> pd.DataFrame:
+        """
+        Extract discrete points based on the Goldberg methodology for knee analysis.
+
+        Args:
+            group: moveck condition group.
+
+        Returns:
+            pd.DataFrame: A pandas DataFrame with the extracted discrete points.
+        """
+        dataframes = []
+        for side, context in [("L", "Left"), ("R", "Right")]:
+            cs = buildCycleSet(group, ANGLES, side + "KneeAngles" + self.pointSuffix, context)
+            if cs is not None:
+                dataframes.append(self.__getKnee_kinematics(cs, side + "KneeAngles", context))
+
+        for side, context in [("L", "Left"), ("R", "Right")]:
+            momentCs = buildCycleSet(group, MOMENTS, side + "KneeMoment" + self.pointSuffix, context)
+            angleCs = matchCycleSet(group, ANGLES, side + "KneeAngles" + self.pointSuffix, context, momentCs)
+            if momentCs is None or angleCs is None:
+                continue
+            dataframes.append(self.__getKnee_kinetics(momentCs, angleCs, side + "KneeMoment", context))
+        return _concat(dataframes)
+
+    @staticmethod
+    def __put(series, cs, i, pointLabel, context, label, value, desc):
+        series.append(_serie(pointLabel, context, "X", cs.trials[i], cs.cycles[i],
+                             GoldbergProcedure.NAME, label, value, desc, ""))
+
+    def __getKnee_kinematics(self, cs, pointLabel, context):
+        from pyCGM2.Math import derivation
+
+        series = []
+        put = self.__put
+        n = len(cs.values)
+
+        # maximal knee flexion
+        for i in range(0, n):
+            value = np.max(cs.values[i][int(cs.stancePhase[i]):101, 0])
+            put(series, cs, i, pointLabel, context, "G1", value, "max knee flexion in swing")
+
+        # range of knee flexion in early swing
+        for i in range(0, n):
+            stance = int(cs.stancePhase[i])
+            value = np.max(cs.values[i][stance:101, 0]) - cs.values[i][stance, 0]
+            put(series, cs, i, pointLabel, context, "G2", value, "range knee flexion in  early swing")
+
+        # total range of knee motion
+        for i in range(0, n):
+            stance = int(cs.stancePhase[i])
+            value = np.max(cs.values[i][stance:101, 0]) - np.min(cs.values[i][0:stance, 0])
+            put(series, cs, i, pointLabel, context, "G3", value, "total range knee motion")
+
+        # timing of peak knee flexion relative to TO
+        for i in range(0, n):
+            frame = np.argmax(cs.values[i][int(cs.stancePhase[i]):101, 0])
+            put(series, cs, i, pointLabel, context, "G4", frame, "timing of peak knee flexion")
+
+        # velocity at TO
+        for i in range(0, n):
+            derivativeValues = derivation.firstOrderFiniteDifference(cs.values[i], 1.0)
+            value = derivativeValues[int(cs.stancePhase[i]), 0]
+            put(series, cs, i, pointLabel, context, "G5", value, "velocity at TO")
+
+        return pd.DataFrame(series)
+
+    def __getKnee_kinetics(self, cs, angleCs, pointLabel, context):
+        # cs: knee moment cycles; angleCs: the matching knee angle cycles
+        series = []
+        put = self.__put
+        n = len(cs.values)
+        stanceFrame = cs.stancePhase
+        doubleStanceFrame = stanceFrame - cs.doubleStance2
+
+        # average moment in double stance
+        for i in range(0, n):
+            value = np.mean(cs.values[i][int(doubleStanceFrame[i]):int(stanceFrame[i]) + 1, 0])
+            put(series, cs, i, pointLabel, context, "G6", value, "knee moment average in double stance")
+
+        # average moment in early swing
+        for i in range(0, n):
+            earlySwingFrame = int(stanceFrame[i]) + np.argmax(angleCs.values[i][int(stanceFrame[i]):101, 0])
+            value = np.mean(cs.values[i][int(stanceFrame[i]):int(earlySwingFrame) + 1, 0])
+            put(series, cs, i, pointLabel, context, "G7", value, "knee moment average in early swing")
+
+        return pd.DataFrame(series)
+
+
 # --- FILTER ----
 
 class DiscretePointsFilter(object):

@@ -467,3 +467,47 @@ def test_benedetti_A5_tests_full_cycle_value(storage_group, condition):
             nPeaks += 1
             assert rows[rows.Label == "LA5"].Value.item() == pytest.approx(values[expected])
     assert nPeaks > 0 or condition != SESSION1, "no A5 peak found on the sample cycles"
+
+
+# ---------------------------------------------------------------------------
+# Goldberg
+# ---------------------------------------------------------------------------
+@needs_moveck
+@pytest.mark.parametrize("condition", CONDITIONS)
+def test_goldberg_matches_old_module(storage_group, condition):
+    group = storage_group(condition)
+    new = mekDiscretePoints.GoldbergProcedure().detect(group)
+    old = discretePointProcedures.GoldbergProcedure().detect(stubAnalysis(group)).reset_index(drop=True)
+    assert not new.empty
+    assert len(new) == len(old)
+    for column in ["VariableLabel", "EventContext", "Axis", "Label",
+                   "DiscretePointProcedure", "DiscretePointDescription", "Comment"]:
+        assert list(new[column]) == list(old[column]), column
+    _same_values(new.Value, old.Value)
+    assert list(new.columns) == mekDiscretePoints.COLUMNS
+
+
+@needs_moveck
+def test_goldberg_knee_moment_uses_matching_kinematic_cycle(storage_group):
+    df = mekDiscretePoints.GoldbergProcedure().detect(storage_group(SESSION1))
+    assert sorted(df[df.VariableLabel == "RKneeMoment"].Cycle.unique()) == [1, 2]
+
+
+@needs_moveck
+def test_goldberg_trial_and_cycle_columns(storage_group):
+    group = storage_group(SESSION1)
+    df = mekDiscretePoints.GoldbergProcedure().detect(group)
+    assert set(df.Trial) == {"20220323-AB-S-NNNN-dyn 01.c3d"}
+    assert set(df.Label.str[1:]) == {"G%i" % n for n in range(1, 8)}
+
+
+def test_goldberg_skips_side_without_moments():
+    df = mekDiscretePoints.GoldbergProcedure().detect(_fake_side_without_moments())
+    assert "LKneeMoment" not in set(df.VariableLabel)
+    assert "RKneeMoment" in set(df.VariableLabel) and "LKneeAngles" in set(df.VariableLabel)
+    assert list(df.columns) == mekDiscretePoints.COLUMNS
+
+
+def test_goldberg_empty_group_returns_empty_frame():
+    df = mekDiscretePoints.GoldbergProcedure().detect(FakeGroup(groups={"Normalize": FakeGroup()}))
+    assert df.empty and list(df.columns) == mekDiscretePoints.COLUMNS
