@@ -20,11 +20,12 @@ References:
     Statistical Parametric Mapping to Identify Differences between Consensus-Based Joint
     Patterns during Gait in Children with Cerebral Palsy. PLoS ONE, 12(1): e0169834.
 """
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
 import pyCGM2
+from pyCGM2.Mek.lib import mekLib
 LOGGER = pyCGM2.LOGGER
 
 _CONTRALATERAL_PHASES = ("DS1", "SS", "eSS", "mSS", "lSS", "DS2")
@@ -193,3 +194,100 @@ def applyStatus(value: float, limits: str, status: str) -> str:
     if value > hi:
         return st[2]
     return st[1]
+
+
+def familyOf(domain: str, variable: str) -> Optional[str]:
+    """Return the ``Normalize`` family of a rule variable.
+
+    Args:
+        domain (str): ``Kinematics`` or ``Kinetics``.
+        variable (str): label of the variable.
+
+    Returns:
+        Optional[str]: ``Kinematics/Angles``, ``Kinetics/Powers`` (label ending with ``Power``),
+        ``Kinetics/Moments``, or None for an unknown domain.
+    """
+    if domain == "Kinematics":
+        return "Kinematics/Angles"
+    if domain == "Kinetics":
+        return "Kinetics/Powers" if variable.endswith("Power") else "Kinetics/Moments"
+    return None
+
+
+class Curve:
+    """A curve (101, n) and the phase windows it is evaluated with.
+
+    Attributes:
+        values (np.ndarray): samples (101, n).
+        phases (dict): output of `phasesFromValues`.
+        trial (Optional[str]): trial of a representative cycle (None for a mean curve).
+        cycle (Optional[int]): index of a representative cycle (None for a mean curve).
+    """
+
+    def __init__(self, values: np.ndarray, phases: Dict[str, List[int]],
+                 trial: Optional[str] = None, cycle: Optional[int] = None):
+        self.values = values
+        self.phases = phases
+        self.trial = trial
+        self.cycle = cycle
+
+
+def meanCurve(group, family: str, label: str) -> Optional[Curve]:
+    """Mean curve of a label over the cycles of a condition group.
+
+    The stance and swing phases are averaged over all cycles; the contralateral phases
+    (``DS1``, ``DS2``, ``SS``) over the contralateral-valid cycles only.
+
+    Args:
+        group: moveck condition group.
+        family (str): family under ``Normalize``.
+        label (str): variable label.
+
+    Returns:
+        Optional[Curve]: None if there is no cycle. Without a contralateral-valid cycle,
+        the phases needing contralateral events are absent (a warning is logged).
+    """
+    gathered = mekLib.gatherCyclesByTrial(group, family, label)
+    if not gathered:
+        return None
+    values = np.nanmean(np.stack([np.asarray(g[2], dtype=float) for g in gathered], axis=0), axis=0)
+    pv = [cyclePhaseValues(g[3]) for g in gathered]
+    stance = float(np.mean([p["stancePhase"] for p in pv]))
+    swing = float(np.mean([p["swingPhase"] for p in pv]))
+    valid = [p for p in pv if p["contralateralValid"]]
+    if valid:
+        ds1 = float(np.mean([p["doubleStance1"] for p in valid]))
+        ds2 = float(np.mean([p["doubleStance2"] for p in valid]))
+        ss = float(np.mean([p["simpleStance"] for p in valid]))
+    else:
+        ds1 = ds2 = ss = None
+        LOGGER.logger.warning("[pyCGM2] - no cycle with valid contralateral events for %s: "
+                              "contralateral phases not available" % label)
+    return Curve(values, phasesFromValues(stance, ds1, ds2, ss, swing))
+
+
+def representativeCurve(group, family: str, label: str, key: Tuple[str, int]) -> Optional[Curve]:
+    """Curve of the representative cycle of a label.
+
+    Args:
+        group: moveck condition group.
+        family (str): family under ``Normalize``.
+        label (str): variable label.
+        key (Tuple[str, int]): ``(trial, cycleIndex)`` of the representative cycle.
+
+    Returns:
+        Optional[Curve]: the cycle with its own phases (contralateral phases absent when the
+        cycle is not contralateral-valid); None, with a warning, if the cycle is absent.
+    """
+    for trial, cycle, values, attrs in mekLib.gatherCyclesByTrial(group, family, label):
+        if (trial, cycle) != (key[0], key[1]):
+            continue
+        p = cyclePhaseValues(attrs)
+        if p["contralateralValid"]:
+            phases = phasesFromValues(p["stancePhase"], p["doubleStance1"], p["doubleStance2"],
+                                      p["simpleStance"], p["swingPhase"])
+        else:
+            phases = phasesFromValues(p["stancePhase"], None, None, None, p["swingPhase"])
+        return Curve(np.asarray(values, dtype=float), phases, trial=trial, cycle=cycle)
+    LOGGER.logger.warning("[pyCGM2] - representative cycle %s not found for %s" % (str(tuple(key)), label))
+    return None

@@ -131,3 +131,71 @@ def test_applyMethod_equals_old_procedure(method, args):
         pyCGM2.PYCGM2_SETTINGS_FOLDER + "jointPatterns/Nieuwenhuys2017.xlsx")
     values = np.sin(np.linspace(0, 2 * np.pi, 101)) * 30
     assert mekJointPatterns.applyMethod(values, method, args, 3) == old._applyMethod(values, method, args, 3)
+
+
+def _cycleSet(const, fo, cfo=0.0, cfs=0.0, n=1):
+    return FakeSet(np.full((101, n), float(const)),
+                   {"footOff": fo, "controlateral_footOff": cfo, "controlateral_footStrike": cfs})
+
+
+def _makeGroup(family, label, cycles):
+    """cycles: list of (trial, cycleIndex, FakeSet) -> Normalize/<family>/<trial>/<label>/Cycle<i>."""
+    byTrial = {}
+    for trial, idx, setObj in cycles:
+        byTrial.setdefault(trial, {})["Cycle%d" % idx] = setObj
+    trials = {t: FakeGroup(groups={label: FakeGroup(sets=sets)}) for t, sets in byTrial.items()}
+    node = FakeGroup(groups=trials)
+    for part in reversed(("Normalize/" + family).split("/")):
+        node = FakeGroup(groups={part: node})
+    return node
+
+
+FAM = "Kinematics/Angles"
+
+
+def test_familyOf():
+    assert mekJointPatterns.familyOf("Kinematics", "LKneeAngles") == "Kinematics/Angles"
+    assert mekJointPatterns.familyOf("Kinetics", "LKneeMoment") == "Kinetics/Moments"
+    assert mekJointPatterns.familyOf("Kinetics", "LHipPower") == "Kinetics/Powers"
+    assert mekJointPatterns.familyOf("Foo", "x") is None
+
+
+def test_meanCurve_averages_values_and_phases():
+    g = _makeGroup(FAM, "L", [("t1", 0, _cycleSet(0, 60, 10, 50)), ("t1", 1, _cycleSet(2, 64, 10, 50))])
+    c = mekJointPatterns.meanCurve(g, FAM, "L")
+    assert np.allclose(c.values, 1.0) and c.values.shape == (101, 1)
+    assert c.phases["ST"] == [0, 62]
+    assert c.trial is None and c.cycle is None
+
+
+def test_meanCurve_contralateral_from_valid_cycles_only():
+    g = _makeGroup(FAM, "L", [("t1", 0, _cycleSet(0, 60, 10, 50)), ("t1", 1, _cycleSet(0, 70, 0, 0))])
+    c = mekJointPatterns.meanCurve(g, FAM, "L")
+    assert c.phases["DS1"] == [0, 10]
+    assert c.phases["ST"] == [0, int((60 + 70) / 2)]
+
+
+def test_meanCurve_no_valid_contralateral_keeps_stance_phases():
+    g = _makeGroup(FAM, "L", [("t1", 0, _cycleSet(0, 60)), ("t1", 1, _cycleSet(0, 64))])
+    c = mekJointPatterns.meanCurve(g, FAM, "L")
+    assert "ST" in c.phases and "DS1" not in c.phases
+
+
+def test_meanCurve_no_cycle_is_None():
+    assert mekJointPatterns.meanCurve(_makeGroup(FAM, "L", []), FAM, "L") is None
+
+
+def test_representativeCurve_missing_cycle_is_None():
+    g = _makeGroup(FAM, "L", [("t1", 0, _cycleSet(0, 60, 10, 50))])
+    assert mekJointPatterns.representativeCurve(g, FAM, "L", ("t1", 3)) is None
+    assert mekJointPatterns.representativeCurve(g, FAM, "Other", ("t1", 0)) is None
+
+
+def test_representativeCurve_uses_own_cycle_phases():
+    g = _makeGroup(FAM, "L", [("t1", 0, _cycleSet(0, 60, 10, 50)), ("t1", 1, _cycleSet(5, 70, 0, 0))])
+    c = mekJointPatterns.representativeCurve(g, FAM, "L", ("t1", 1))
+    assert np.allclose(c.values, 5.0)
+    assert c.phases["ST"] == [0, 70] and "DS1" not in c.phases
+    assert (c.trial, c.cycle) == ("t1", 1)
+    c0 = mekJointPatterns.representativeCurve(g, FAM, "L", ("t1", 0))
+    assert c0.phases["DS1"] == [0, 10]
