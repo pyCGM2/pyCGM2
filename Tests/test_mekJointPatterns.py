@@ -469,3 +469,31 @@ def test_mean_mode_does_not_need_mekRepresentative():
     code = ("import sys; import pyCGM2; from pyCGM2.Mek.mek import mekJointPatterns; "
             "sys.exit(1 if 'pyCGM2.Mek.mek.mekRepresentative' in sys.modules else 0)")
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
+# ---------------------------------------------------------------- high-level function
+
+@needs_moveck
+def test_lib_jointPatterns_all_conditions():
+    from pyCGM2.Lib.mek import jointPatterns as libJp
+    values, patterns = libJp.jointPatterns(str(SAMPLE_H5), ipp="019110886")
+    expected = {("Session 1", "Condition1"), ("Session 2", "Condition1"),
+                ("Session 3", "Condition1"), ("Session 3", "Condition2")}
+    assert set(zip(values["Session"], values["Condition"])) == expected
+    assert set(zip(patterns["Session"], patterns["Condition"])) == expected
+    assert len(patterns) == 84 * 4
+    assert set(patterns["Ipp"]) == {"019110886"} and "Analysis" in patterns.columns
+
+
+@needs_moveck
+def test_lib_jointPatterns_unknown_session_raises():
+    from pyCGM2.Lib.mek import jointPatterns as libJp
+    with pytest.raises(ValueError, match="Session 9"):
+        libJp.jointPatterns(str(SAMPLE_H5), session="Session 9")
+
+
+@needs_moveck
+def test_lib_jointPatterns_unknown_reference_raises():
+    from pyCGM2.Lib.mek import jointPatterns as libJp
+    with pytest.raises(FileNotFoundError, match="Nope"):
+        libJp.jointPatterns(str(SAMPLE_H5), reference="Nope")
