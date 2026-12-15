@@ -605,3 +605,57 @@ def test_lib_jointPatterns_filter_and_independent_outputs():
     s1 = values[values["Session"] == "Session 1"]["Value"].reset_index(drop=True)
     s2 = values[values["Session"] == "Session 2"]["Value"].reset_index(drop=True)
     assert not s1.equals(s2)
+
+
+# --- flow command ----
+
+@needs_moveck
+def test_app_default_output_xlsx_two_sheets(tmp_path):
+    import shutil
+    from pyCGM2.Apps.flow import flowMekJointPatterns
+    h5 = tmp_path / SAMPLE_H5.name
+    shutil.copy(SAMPLE_H5, h5)
+    args = flowMekJointPatterns.getParser().parse_args(["-s", str(h5), "-sn", "1"])
+    written = flowMekJointPatterns.main(args)
+    expected = tmp_path / f"{h5.stem}-Session 1-jointPatterns.xlsx"
+    assert written == [str(expected)]
+    sheets = pd.read_excel(expected, sheet_name=None, dtype={"Ipp": str})  # keep the leading 0 of the IPP
+    assert list(sheets) == ["Values", "Patterns"]
+    assert len(sheets["Patterns"]) == 84
+    assert set(sheets["Patterns"].Session) == {"Session 1"}
+    assert set(sheets["Patterns"].Ipp.astype(str)) == {h5.stem.replace("-storage", "")}
+
+
+@needs_moveck
+def test_app_csv_filter_representative_english(tmp_path):
+    from pyCGM2.Apps.flow import flowMekJointPatterns
+    out = tmp_path / "jp.csv"
+    args = flowMekJointPatterns.getParser().parse_args(
+        ["-s", str(SAMPLE_H5), "-sn", "Session 1", "-c", "Condition1", "--curve", "representative",
+         "-l", "en", "--filter", "-o", str(out)])
+    written = flowMekJointPatterns.main(args)
+    assert written == [str(tmp_path / "jp-Values.csv"), str(tmp_path / "jp-Patterns.csv")]
+    values = pd.read_csv(written[0], sep=";")
+    patterns = pd.read_csv(written[1], sep=";")
+    assert {"Trial", "Cycle"} <= set(values.columns)
+    assert set(patterns.Success) <= {"TRUE", "partial-primary", "partial-secondary"}
+
+
+def test_app_language_option():
+    from pyCGM2.Apps.flow import flowMekJointPatterns
+    assert flowMekJointPatterns.LANGUAGES == {"fr": "-fr", "en": ""}
+    assert flowMekJointPatterns.getParser().parse_args(["-s", "x.h5"]).language == "fr"
+    with pytest.raises(SystemExit):
+        flowMekJointPatterns.getParser().parse_args(["-s", "x.h5", "-l", "de"])
+
+
+def test_app_requires_storage_or_settings():
+    from pyCGM2.Apps.flow import flowMekJointPatterns
+    with pytest.raises(ValueError, match="--storage"):
+        flowMekJointPatterns.main(flowMekJointPatterns.getParser().parse_args([]))
+
+
+def test_app_missing_storage_raises(tmp_path):
+    from pyCGM2.Apps.flow import flowMekJointPatterns
+    with pytest.raises(FileNotFoundError):
+        flowMekJointPatterns.main(flowMekJointPatterns.getParser().parse_args(["-s", str(tmp_path / "no.h5")]))
