@@ -451,14 +451,18 @@ def test_benedetti_A5_tests_full_cycle_value(storage_group, condition):
         begin = stance - 10
         values = v[:, 0]
         expected = "NA"
+        expectedComment = None
         indexes = detect_peaks(values[begin:101], valley=True).tolist()
         for ind in indexes:
             if values[begin + ind] < values[stance]:
                 expected = begin + ind
+                expectedComment = " warning : value before TO" if expected < stance else ""
                 break
         rows = df[(df.VariableLabel == "LAnkleAngles") & (df.Trial == trial) & (df.Cycle == cycle)]
         got = rows[rows.Label == "LTA5"].Value.item()
         assert got == expected
+        if expectedComment is not None:  # a valley satisfied the rule: no "no peak found"
+            assert set(rows[rows.Label.isin(["LA5", "LTA5"])].Comment) == {expectedComment}
         if expected != "NA":
             nPeaks += 1
             assert rows[rows.Label == "LA5"].Value.item() == pytest.approx(values[expected])

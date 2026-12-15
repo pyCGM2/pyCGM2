@@ -282,10 +282,37 @@ def _window(cs: CycleSet, i: int, col: int, phase: str):
     return values[:, col], 0
 
 
+_EXTREMA = {"min": (np.min, np.argmin), "max": (np.max, np.argmax)}
+
+
+def _stanceExtrema(series: List, cs: CycleSet, pointLabel: str, context: str, axis: str,
+                   col: int, entries: List) -> None:
+    """Stance extrema of one axis, rows interleaved per cycle.
+
+    For each cycle, each entry ``(label, kind, desc)`` gives a value row ``label`` and a
+    frame row ``"T" + label`` (description ``"frame of " + desc``), in the order of ``entries``.
+    Used by the moment blocks, whose old row order is interleaved per cycle.
+
+    Args:
+        entries (List): ``(label, kind, desc)`` with ``kind`` = ``"min"`` or ``"max"``.
+    """
+    for i in range(0, len(cs.values)):
+        window, _ = _window(cs, i, col, "stance")
+        for label, kind, desc in entries:
+            func, argFunc = _EXTREMA[kind]
+            _put(series, cs, i, pointLabel, context, axis, label, func(window), desc)
+            _put(series, cs, i, pointLabel, context, axis, "T" + label, argFunc(window),
+                 "frame of " + desc.strip())
+
+
 def _extremum(series: List, cs: CycleSet, pointLabel: str, context: str, axis: str,
-              labels: List[str], descs: List[str], col: int, phase: str, func) -> None:
-    """Value and frame of the min/max of an axis over a phase (one pair of rows per cycle)."""
-    argFunc = np.argmin if func is np.min else np.argmax
+              labels: List[str], descs: List[str], col: int, phase: str, kind: str) -> None:
+    """Value and frame of the min/max of an axis over a phase (one pair of rows per cycle).
+
+    Args:
+        kind (str): ``"min"`` or ``"max"``.
+    """
+    func, argFunc = _EXTREMA[kind]
     for i in range(0, len(cs.values)):
         window, offset = _window(cs, i, col, phase)
         value = func(window)
@@ -361,16 +388,16 @@ class BenedettiProcedure(DiscretePointProcedure):
         series = []
         # min rotation sagital plane
         _extremum(series, cs, pointLabel, context, "X", ["HR1", "THR1"],
-                  ["min rotation sagital plane", "frame of min rotation sagital plane"], 0, "all", np.min)
+                  ["min rotation sagital plane", "frame of min rotation sagital plane"], 0, "all", "min")
         # min rot coronal plane ( erreur dans la table 1 de benedetti)
         _extremum(series, cs, pointLabel, context, "Y", ["HR2", "THR2"],
-                  ["min rot coronal plane", "frame of min rot coronal plane"], 1, "all", np.min)
+                  ["min rot coronal plane", "frame of min rot coronal plane"], 1, "all", "min")
         # max rot coronal plane
         _extremum(series, cs, pointLabel, context, "Y", ["HR3", "THR3"],
-                  ["max rot coronal plane", "frame of max rot coronal plane"], 1, "all", np.max)
+                  ["max rot coronal plane", "frame of max rot coronal plane"], 1, "all", "max")
         # max rot transverse plane (old code: axis "Y", column 1)
         _extremum(series, cs, pointLabel, context, "Z", ["HR4", "THR4"],
-                  ["max rot transverse plane", "frame of max rot transverse plane"], 2, "all", np.max)
+                  ["max rot transverse plane", "frame of max rot transverse plane"], 2, "all", "max")
         return pd.DataFrame(series)
 
     def __getHipKnee_kinematics(self, cs, pointLabel, context, p):
@@ -384,31 +411,31 @@ class BenedettiProcedure(DiscretePointProcedure):
                 lambda v, stance, loading: v[loading, 0])
         # extension max in stance
         _extremum(series, cs, pointLabel, context, "X", [p + "3", "T" + p + "3"],
-                  ["extension max in stance", "frame of extension max in stance"], 0, "stance", np.min)
+                  ["extension max in stance", "frame of extension max in stance"], 0, "stance", "min")
         # flexion at toe-off
         _single(series, cs, pointLabel, context, "X", p + "4", "flexion at toe-off",
                 lambda v, stance, loading: v[stance, 0])
         # max flexion in swing
         _extremum(series, cs, pointLabel, context, "X", [p + "5", "T" + p + "5"],
-                  ["max flexion in swing", "frame of max flexion in swing"], 0, "swing", np.max)
+                  ["max flexion in swing", "frame of max flexion in swing"], 0, "swing", "max")
         # total sagital plane excursion
         _single(series, cs, pointLabel, context, "X", p + "6", "total sagital plane excursion", _excursion(0))
         # total coronal plane excursion
         _single(series, cs, pointLabel, context, "Y", p + "7", "total coronal plane excursion", _excursion(1))
         # max adduction in stance
         _extremum(series, cs, pointLabel, context, "Y", [p + "8", "T" + p + "8"],
-                  ["max adduction in stance", "frame of max adduction in stance"], 1, "stance", np.min)
+                  ["max adduction in stance", "frame of max adduction in stance"], 1, "stance", "min")
         # max abduction in swing
         _extremum(series, cs, pointLabel, context, "Y", [p + "9", "T" + p + "9"],
-                  ["max abduction in swing", "frame of max abduction in swing"], 1, "swing", np.max)
+                  ["max abduction in swing", "frame of max abduction in swing"], 1, "swing", "max")
         # total transverse plane excursion
         _single(series, cs, pointLabel, context, "Z", p + "10", "total transverse plane excursion", _excursion(2))
         # max rot int in stance
         _extremum(series, cs, pointLabel, context, "Z", [p + "11", "T" + p + "11"],
-                  ["max rot int in stance", "frame of max rot int in stance"], 2, "stance", np.max)
+                  ["max rot int in stance", "frame of max rot int in stance"], 2, "stance", "max")
         # max rot ext in swing
         _extremum(series, cs, pointLabel, context, "Z", [p + "12", "T" + p + "12"],
-                  ["max rot ext in swing", "frame of max rot ext in swing"], 2, "swing", np.min)
+                  ["max rot ext in swing", "frame of max rot ext in swing"], 2, "swing", "min")
         return pd.DataFrame(series)
 
     def __getHip_kinematics(self, cs, pointLabel, context):
@@ -429,7 +456,7 @@ class BenedettiProcedure(DiscretePointProcedure):
                 lambda v, stance, loading: v[loading, 0])
         # dorsi flex max in stance
         _extremum(series, cs, pointLabel, context, "X", ["A3", "TA3"],
-                  ["dorsi flex max in stance", "frame of dorsi flex max in stance"], 0, "stance", np.max)
+                  ["dorsi flex max in stance", "frame of dorsi flex max in stance"], 0, "stance", "max")
         # flexion at toe-off
         _single(series, cs, pointLabel, context, "X", "A4", "flexion at toe-off",
                 lambda v, stance, loading: v[stance, 0])
@@ -462,8 +489,7 @@ class BenedettiProcedure(DiscretePointProcedure):
                     if values[beginFrame + ind] < toeOffValue:
                         frame = beginFrame + int(ind)
                         value = values[frame]
-                        if frame < frameTO:
-                            comment = " warning : value before TO"
+                        comment = " warning : value before TO" if frame < frameTO else ""
                         break
                     else:
                         frame = "NA"
@@ -480,10 +506,10 @@ class BenedettiProcedure(DiscretePointProcedure):
                 lambda v, stance, loading: np.max(v[0:stance, 1]) - np.min(v[stance:101, 1]))
         # 8 max inversion in stance
         _extremum(series, cs, pointLabel, context, "Y", ["A8", "TA8"],
-                  ["max inversion in stance", "frame of max inversion in stance"], 1, "stance", np.max)
+                  ["max inversion in stance", "frame of max inversion in stance"], 1, "stance", "max")
         # 9 max eversion in swing
         _extremum(series, cs, pointLabel, context, "Y", ["A9", "TA9"],
-                  ["max eversion in swing", "frame of max eversion in swing"], 1, "swing", np.min)
+                  ["max eversion in swing", "frame of max eversion in swing"], 1, "swing", "min")
         return pd.DataFrame(series)
 
     def __getHip_kinetics(self, cs, pointLabel, context):
@@ -525,19 +551,8 @@ class BenedettiProcedure(DiscretePointProcedure):
             _put(series, cs, i, pointLabel, context, "Y", "THM4", frameMax2, "frame of the second max abductor moment")
 
         # 5 -min and 6-max rotation moment
-        for i in range(0, len(cs.values)):
-            values = cs.values[i]
-            stance = int(cs.stancePhase[i])
-            valueMin = np.min(values[0:stance, 2])
-            frameMin = np.argmin(values[0:stance, 2])
-
-            valueMax = np.max(values[0:stance, 2])
-            frameMax = np.argmax(values[0:stance, 2])
-
-            _put(series, cs, i, pointLabel, context, "Z", "HM5", valueMin, "max ext rot moment")
-            _put(series, cs, i, pointLabel, context, "Z", "THM5", frameMin, "frame of max ext rot moment")
-            _put(series, cs, i, pointLabel, context, "Z", "HM6", valueMax, "max int rot moment")
-            _put(series, cs, i, pointLabel, context, "Z", "THM6", frameMax, "frame of max int rot moment")
+        _stanceExtrema(series, cs, pointLabel, context, "Z", 2,
+                       [("HM5", "min", "max ext rot moment"), ("HM6", "max", "max int rot moment")])
 
         return pd.DataFrame(series)
 
@@ -614,19 +629,8 @@ class BenedettiProcedure(DiscretePointProcedure):
                  "frame of second max abd moment")
 
         # 7 max int, 8- max ext rotation moment
-        for i in range(0, len(cs.values)):
-            values = cs.values[i]
-            stance = int(cs.stancePhase[i])
-            valueMin = np.min(values[0:stance, 2])
-            frameMin = np.argmin(values[0:stance, 2])
-
-            valueMax = np.max(values[0:stance, 2])
-            frameMax = np.argmax(values[0:stance, 2])
-
-            _put(series, cs, i, pointLabel, context, "Z", "KM7", valueMin, "max int rot moment")
-            _put(series, cs, i, pointLabel, context, "Z", "TKM7", frameMin, "frame of max int rot moment")
-            _put(series, cs, i, pointLabel, context, "Z", "KM8", valueMax, "max ext rot moment")
-            _put(series, cs, i, pointLabel, context, "Z", "TKM8", frameMax, "frame of max ext rot moment")
+        _stanceExtrema(series, cs, pointLabel, context, "Z", 2,
+                       [("KM7", "min", "max int rot moment"), ("KM8", "max", "max ext rot moment")])
 
         return pd.DataFrame(series)
 
@@ -635,33 +639,13 @@ class BenedettiProcedure(DiscretePointProcedure):
 
         # 1 max flex , 2 max ext moment
         # (the old code builds the frame rows TAM1..TAM3 but never appends them: they are here)
-        for i in range(0, len(cs.values)):
-            values = cs.values[i]
-            stance = int(cs.stancePhase[i])
-            valueMax = np.max(values[0:stance, 0])
-            frameMax = np.argmax(values[0:stance, 0])
-            valueMin = np.min(values[0:stance, 0])
-            frameMin = np.argmin(values[0:stance, 0])
-
-            _put(series, cs, i, pointLabel, context, "X", "AM1", valueMin, " max flex moment")
-            _put(series, cs, i, pointLabel, context, "X", "TAM1", frameMin, "frame of max flex moment")
-            _put(series, cs, i, pointLabel, context, "X", "AM2", valueMax, " max ext moment")
-            _put(series, cs, i, pointLabel, context, "X", "TAM2", frameMax, "frame of max ext moment")
+        _stanceExtrema(series, cs, pointLabel, context, "X", 0,
+                       [("AM1", "min", " max flex moment"), ("AM2", "max", " max ext moment")])
 
         # 4 max eversor, 5 max inv moment (column 2 under the axis "Y", as in the old code;
         # the old code appends only TAM4 of the frame rows, they are all here)
-        for i in range(0, len(cs.values)):
-            values = cs.values[i]
-            stance = int(cs.stancePhase[i])
-            valueMax = np.max(values[0:stance, 2])
-            frameMax = np.argmax(values[0:stance, 2])
-            valueMin = np.min(values[0:stance, 2])
-            frameMin = np.argmin(values[0:stance, 2])
-
-            _put(series, cs, i, pointLabel, context, "Y", "AM3", valueMax, " max ever moment")
-            _put(series, cs, i, pointLabel, context, "Y", "TAM3", frameMax, "frame of max ever moment")
-            _put(series, cs, i, pointLabel, context, "Y", "AM4", valueMin, " max inv moment")
-            _put(series, cs, i, pointLabel, context, "Y", "TAM4", frameMin, "frame of max inv moment")
+        _stanceExtrema(series, cs, pointLabel, context, "Y", 2,
+                       [("AM3", "max", " max ever moment"), ("AM4", "min", " max inv moment")])
 
         return pd.DataFrame(series)
 
