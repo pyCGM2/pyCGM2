@@ -46,9 +46,6 @@ COLUMNS: List[str] = ["VariableLabel", "EventContext", "Axis", "Trial", "Cycle",
 ANGLES = "Kinematics/Angles"
 MOMENTS = "Kinetics/Moments"
 
-# procedure name the old MaxMin swing rows carry (BenedettiProcedure.NAME)
-BENEDETTI_NAME = "Benedetti"
-
 
 # --- cycles ----
 
@@ -230,40 +227,29 @@ class MaxMinProcedure(DiscretePointProcedure):
         return pd.Series(iDict)
 
     def __getExtrema(self, cs: CycleSet, pointLabel: str, context: str) -> pd.DataFrame:
-        # Copied from Processing/DiscretePoints/discretePointProcedures.py, loops and
-        # labels included (the max stance / min swing / max swing loops are nested in
-        # the min stance loop there, and are kept as is to reproduce its output).
-        cycleValues = cs.values
-        stanceValues = cs.stancePhase
-
-        series = []
-
-        #---min stance
-        label = ["minST", "TminST"]
+        # Windows of Processing/DiscretePoints/discretePointProcedures.py: stance is
+        # values[0:stance+1], swing is values[stance:101] (frame offset by stance).
+        # Unlike the old code, the four points are sibling loops (the old ones were
+        # nested in the min stance loop) and every row is named MaxMin.
+        points = [(["minST", "TminST"], ["min stance", "frame of min stance"], "stance", np.min, np.argmin),
+                  (["maxST", "TmaxST"], ["max stance", "frame of max stance"], "stance", np.max, np.argmax),
+                  (["minSW", "TminSW"], ["min swing", "frame of min swing"], "swing", np.min, np.argmin),
+                  (["maxSW", "TmaxSW"], ["max swing", "frame of max swing"], "swing", np.max, np.argmax)]
         axes = ["X", "Y", "Z"]
 
+        series = []
         for axInd in range(0, len(axes)):
-
-            desc = ["min stance", "frame of min stance"]
-            for i in range(0, len(cycleValues)):
-                value = np.min(cycleValues[i][0:int(stanceValues[i]) + 1, axInd])
-                frame = np.argmin(cycleValues[i][0:int(stanceValues[i]) + 1, axInd])
-
-                series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                         cs.trials[i], cs.cycles[i],
-                                                         MaxMinProcedure.NAME,
-                                                         label[0], value, desc[0], ""))
-                series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                         cs.trials[i], cs.cycles[i],
-                                                         MaxMinProcedure.NAME,
-                                                         label[1], frame, desc[1], ""))
-
-                #---max stance
-                label = ["maxST", "TmaxST"]
-                desc = ["max stance", "frame of max stance"]
-                for i in range(0, len(cycleValues)):
-                    value = np.max(cycleValues[i][0:int(stanceValues[i]) + 1, axInd])
-                    frame = np.argmax(cycleValues[i][0:int(stanceValues[i]) + 1, axInd])
+            for label, desc, phase, extremum, argExtremum in points:
+                for i in range(0, len(cs.values)):
+                    stance = int(cs.stancePhase[i])
+                    if phase == "stance":
+                        window = cs.values[i][0:stance + 1, axInd]
+                        offset = 0
+                    else:
+                        window = cs.values[i][stance:101, axInd]
+                        offset = stance
+                    value = extremum(window)
+                    frame = offset + argExtremum(window)
 
                     series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
                                                              cs.trials[i], cs.cycles[i],
@@ -272,38 +258,6 @@ class MaxMinProcedure(DiscretePointProcedure):
                     series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
                                                              cs.trials[i], cs.cycles[i],
                                                              MaxMinProcedure.NAME,
-                                                             label[1], frame, desc[1], ""))
-
-                #---min swing
-                label = ["minSW", "TminSW"]
-                desc = ["min swing", "frame of min swing"]
-                for i in range(0, len(cycleValues)):
-                    value = np.min(cycleValues[i][int(stanceValues[i]):101, axInd])
-                    frame = int(stanceValues[i]) + np.argmin(cycleValues[i][int(stanceValues[i]):101, axInd])
-
-                    series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                             cs.trials[i], cs.cycles[i],
-                                                             BENEDETTI_NAME,
-                                                             label[0], value, desc[0], ""))
-                    series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                             cs.trials[i], cs.cycles[i],
-                                                             BENEDETTI_NAME,
-                                                             label[1], frame, desc[1], ""))
-
-                #---max swing
-                label = ["maxSW", "TmaxSW"]
-                desc = ["max swing", "frame of max swing"]
-                for i in range(0, len(cycleValues)):
-                    value = np.max(cycleValues[i][int(stanceValues[i]):101, axInd])
-                    frame = int(stanceValues[i]) + np.argmax(cycleValues[i][int(stanceValues[i]):101, axInd])
-
-                    series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                             cs.trials[i], cs.cycles[i],
-                                                             BENEDETTI_NAME,
-                                                             label[0], value, desc[0], ""))
-                    series.append(self.__construcPandasSerie(pointLabel, context, axes[axInd],
-                                                             cs.trials[i], cs.cycles[i],
-                                                             BENEDETTI_NAME,
                                                              label[1], frame, desc[1], ""))
 
         return pd.DataFrame(series)

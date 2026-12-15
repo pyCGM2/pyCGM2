@@ -7,7 +7,8 @@ import pytest
 import pyCGM2  # must be imported before moveck
 from pyCGM2.Mek.lib import mekLib
 # the old module imports matplotlib.pyplot, which crashes (access violation) if moveck is loaded first
-from pyCGM2.Processing.DiscretePoints import discretePointProcedures
+# (imported here for the old-module comparisons of the Benedetti and Goldberg tests)
+from pyCGM2.Processing.DiscretePoints import discretePointProcedures  # noqa: F401
 
 try:
     import moveck  # noqa: F401
@@ -109,8 +110,6 @@ def test_gatherCyclesByTrial_missing_family_or_label_returns_empty():
 # ---------------------------------------------------------------------------
 # mekDiscretePoints: filter and procedures
 # ---------------------------------------------------------------------------
-import pandas as pd
-
 from pyCGM2.Mek.mek import mekDiscretePoints
 
 needs_moveck = pytest.mark.skipif(not HAS_MOVECK, reason="moveck not available")
@@ -127,7 +126,6 @@ ANGLE_LABELS = [side + name for side in "LR"
 MOMENT_LABELS = [side + name for side in "LR"
                  for name in ["HipMoment", "KneeMoment", "AnkleMoment"]]
 CONTEXT = {"L": "Left", "R": "Right"}
-COMPARED = ["VariableLabel", "EventContext", "Axis", "Label"]
 
 
 @pytest.fixture(scope="module")
@@ -195,19 +193,6 @@ def stubAnalysis(group):
     return analysis
 
 
-def _drop_duplicated_block(old, label):
-    """Old ``detect`` appends ``label`` twice in a row: keep the first copy only.
-
-    The two copies are contiguous and identical in length, so the second half of
-    that label's rows (by position) is dropped. Value-based de-duplication is not
-    used because genuine identical rows exist (the old nested loops repeat rows).
-    """
-    positions = np.flatnonzero((old["VariableLabel"] == label).to_numpy())
-    assert len(positions) % 2 == 0
-    drop = positions[len(positions) // 2:]
-    return old.iloc[np.setdiff1d(np.arange(len(old)), drop)].reset_index(drop=True)
-
-
 @needs_moveck
 def test_filter_rejects_non_condition_group(storage_group):
     group = storage_group("Session 1/Analysis 1")
@@ -225,44 +210,79 @@ def test_filter_output_columns_and_infos(storage_group):
     assert set(df["Ipp"]) == {"x"}
 
 
+MAXMIN_LABELS = [side + name for side in "LR"
+                 for name in ["PelvisAngles", "HipAngles", "KneeAngles", "AnkleAngles",
+                              "HipMoment", "KneeMoment", "AnkleMoment"]]
+KEY = ["VariableLabel", "EventContext", "Axis", "Trial", "Cycle", "Label"]
+
+
 @needs_moveck
 @pytest.mark.parametrize("condition", CONDITIONS)
-def test_maxmin_kinematics_matches_old_module(storage_group, condition):
+def test_maxmin_one_row_per_point_axis_and_cycle(storage_group, condition):
+    """3 axes x 4 points x 2 rows (value, frame) per cycle, no duplicate key, all MaxMin."""
     group = storage_group(condition)
-    new = mekDiscretePoints.MaxMinProcedure().detect(group)
-    old = discretePointProcedures.MaxMinProcedure().detect(stubAnalysis(group))
+    df = mekDiscretePoints.MaxMinProcedure().detect(group)
+    assert not df.empty
+    assert set(df["DiscretePointProcedure"]) == {"MaxMin"}
+    assert not df.duplicated(subset=KEY).any()
+    for label in MAXMIN_LABELS:
+        context = CONTEXT[label[0]]
+        family = "Kinematics/Angles" if label.endswith("Angles") else "Kinetics/Moments"
+        nCycles = len(mekLib.gatherCyclesByTrial(group, family, label))
+        rows = df[(df.VariableLabel == label) & (df.EventContext == context)]
+        assert len(rows) == 3 * 4 * 2 * nCycles, label
 
-    angles = [label for label in ANGLE_LABELS if "FootProgress" not in label]
-    new = new[new["VariableLabel"].isin(angles)].reset_index(drop=True)
-    old = old[old["VariableLabel"].isin(angles)].reset_index(drop=True)
-    old = _drop_duplicated_block(old, "LPelvisAngles")
 
-    assert len(new) == len(old) > 0
-    pd.testing.assert_frame_equal(new[COMPARED], old[COMPARED])
-    assert np.allclose(new["Value"].astype(float), old["Value"].astype(float))
-    assert list(new["DiscretePointProcedure"]) == list(old["DiscretePointProcedure"])
-    assert list(new["DiscretePointDescription"]) == list(old["DiscretePointDescription"])
+def _first_cycle(group, family, label):
+    familyGroup = group.retrieve_group("Normalize/" + family)
+    trial = sorted(familyGroup.list_group_children_name())[0]
+    labelGroup = familyGroup.retrieve_group(trial + "/" + label)
+    cycle = min(int(name[len("Cycle"):]) for name in labelGroup.list_set_children_name())
+    setObj = labelGroup.retrieve_set("Cycle%i" % cycle)
+    footOff = int(np.asarray(setObj.retrieve_attribute("footOff").read()))
+    return trial, cycle, setObj.read(), footOff
+
+
+@needs_moveck
+@pytest.mark.parametrize("condition", CONDITIONS)
+def test_maxmin_expected_values_on_y_axis(storage_group, condition):
+    group = storage_group(condition)
+    df = mekDiscretePoints.MaxMinProcedure().detect(group)
+    trial, cycle, values, footOff = _first_cycle(group, "Kinematics/Angles", "LKneeAngles")
+    stance = values[0:footOff + 1, 1]
+    swing = values[footOff:101, 1]
+    expected = {"LminST": stance.min(), "LTminST": np.argmin(stance),
+                "LmaxST": stance.max(), "LTmaxST": np.argmax(stance),
+                "LminSW": swing.min(), "LTminSW": footOff + np.argmin(swing),
+                "LmaxSW": swing.max(), "LTmaxSW": footOff + np.argmax(swing)}
+    rows = df[(df.VariableLabel == "LKneeAngles") & (df.Axis == "Y")
+              & (df.Trial == trial) & (df.Cycle == cycle)]
+    assert set(rows.Label) == set(expected)
+    for label, value in expected.items():
+        assert rows[rows.Label == label].Value.item() == pytest.approx(value), label
 
 
 @needs_moveck
 def test_maxmin_moment_stance_uses_own_cycle(storage_group):
-    """RKneeMoment Cycle2 (footOff 63) is the 2nd moment cycle; the old code took the
-    stance of the 2nd *kinematic* cycle (RKneeAngles Cycle1, footOff 60) instead.
-
-    The max swing on X differs between the two stances (30.9 vs 174.2 N.mm/kg).
-    Rows are selected on the ``Benedetti`` procedure name: the ported (old) loops
-    also emit min-stance values under the ``maxSW`` label with the ``MaxMin`` name.
-    """
     group = storage_group(SESSION1)
     df = mekDiscretePoints.MaxMinProcedure().detect(group)
-    rows = df[(df.VariableLabel == "RKneeMoment") & (df.Label == "RmaxSW") & (df.Axis == "X")
-              & (df.Cycle == 2) & (df.DiscretePointProcedure == "Benedetti")]
+    row = df[(df.VariableLabel == "RKneeMoment") & (df.Label == "RminST")
+             & (df.Axis == "X") & (df.Cycle == 2)]
     values = group.retrieve_group(
         "Normalize/Kinetics/Moments/20220323-AB-S-NNNN-dyn 01.c3d/RKneeMoment").retrieve_set("Cycle2").read()
     footOff = 63
-    assert len(rows) >= 1
-    assert np.allclose(rows.Value.astype(float), values[footOff:101, 0].max())
-    assert not np.isclose(values[footOff:101, 0].max(), values[60:101, 0].max())
+    assert row.Value.item() == pytest.approx(values[0:footOff + 1, 0].min())
+
+
+@needs_moveck
+def test_stubAnalysis_kinematic_stance_is_knee_footOff(storage_group):
+    group = storage_group(SESSION1)
+    stub = stubAnalysis(group)
+    for side, context in CONTEXT.items():
+        footOffs = [attrs["footOff"] for _, _, _, attrs in
+                    mekLib.gatherCyclesByTrial(group, "Kinematics/Angles", side + "KneeAngles")]
+        assert list(stub.kinematicStats.pst["stancePhase", context]["values"]) == footOffs
+        assert len(stub.kinematicStats.data[side + "KneeAngles", context]["values"]) == len(footOffs)
 
 
 def _fake_side_without_moments():
