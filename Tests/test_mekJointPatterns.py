@@ -447,3 +447,25 @@ def test_representative_mode_adds_trial_cycle(storage_group):
     right = values[values["Context"] == "Right"]
     assert (right["Trial"] == keys["Right"][0]).all() and (right["Cycle"] == keys["Right"][1]).all()
     assert (values["Value"] != "NA").sum() > 0
+
+
+def test_nan_in_window_gives_NA(tmp_path):
+    values = np.arange(101, dtype=float).reshape(101, 1)
+    values[20:25, 0] = np.nan                                  # NaN inside ST [0, 60], outside SW
+    cycle = FakeSet(values, {"footOff": 60, "controlateral_footOff": 10, "controlateral_footStrike": 50})
+    group = _makeGroup(FAM, "LKneeAngles", [("t1", 0, cycle)])
+    xls = _writeRules(tmp_path / "rules.xlsx", [_rule(1, "ST", "max"), _rule(2, "SW", "max")],
+                      [[1, "p", "j", "Left", None, "a", "#1[normal]", None, None]])
+    proc = mekJointPatterns.XlsJointPatternProcedure(xls)
+    out = proc.detectValue(group)
+    assert out["Value"][0] == "NA" and out["ValueStatus"][0] == "NA"
+    assert out["Value"][1] == 100 and out["ValueStatus"][1] == "normal"
+    assert list(proc.detectPattern()["Success"]) == ["FALSE"]
+
+
+def test_mean_mode_does_not_need_mekRepresentative():
+    import subprocess
+    import sys
+    code = ("import sys; import pyCGM2; from pyCGM2.Mek.mek import mekJointPatterns; "
+            "sys.exit(1 if 'pyCGM2.Mek.mek.mekRepresentative' in sys.modules else 0)")
+    assert subprocess.run([sys.executable, "-c", code]).returncode == 0

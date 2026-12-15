@@ -40,7 +40,6 @@ import pandas as pd
 import pyCGM2
 from pyCGM2.Math import derivation
 from pyCGM2.Mek.lib import mekLib
-from pyCGM2.Mek.mek import mekRepresentative
 from pyCGM2.Mek.mek.mekDiscretePoints import checkConditionGroup
 LOGGER = pyCGM2.LOGGER
 
@@ -369,6 +368,8 @@ class XlsJointPatternProcedure(JointPatternProcedure):
        ``lSS``, ``DS2`` (or a ``a->b`` range using one of them) gives ``"NA"`` with a warning.
     8. An empty window (e.g. a range ``a->b`` whose start is after its end) gives ``"NA"``
        (the old code raised or returned NaN).
+    9. A non-finite numeric value (NaN samples in the window) gives ``"NA"`` and a warning
+       (the old code kept NaN, with a ``None`` status).
 
     Args:
         xlsFile (str): path of the rules file.
@@ -394,6 +395,7 @@ class XlsJointPatternProcedure(JointPatternProcedure):
         self.patterns = None
 
     def _representativeKeys(self, group) -> Dict[str, Tuple[str, int]]:
+        from pyCGM2.Mek.mek import mekRepresentative  # lazy: only the representative mode needs it
         proc = mekRepresentative.Sangeux2015Procedure()
         proc.setDefaultData()
         if self.pointSuffix:
@@ -437,7 +439,12 @@ class XlsJointPatternProcedure(JointPatternProcedure):
             LOGGER.logger.warning("[pyCGM2] - row (%i): empty window %s for CyclePeriod [%s]"
                                   % (index, frames, cyclePeriod))
             return "NA"
-        return applyMethod(values, row["Method"], row["MethodArgument"], frames[0])
+        value = applyMethod(values, row["Method"], row["MethodArgument"], frames[0])
+        if not isinstance(value, str) and not np.isfinite(value):
+            LOGGER.logger.warning("[pyCGM2] - row (%i): non-finite value (NaN in the window of [%s,%s])"
+                                  % (index, variable, row["Context"]))
+            return "NA"
+        return value
 
     def detectValue(self, group) -> pd.DataFrame:
         """Compute the value and the status of each row of the ``data`` sheet.
