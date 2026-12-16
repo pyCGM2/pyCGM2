@@ -224,6 +224,58 @@ def test_run_representative_mode(monkeypatch):
     assert "LKneeAngles" in seen["labels"]
 
 
+def test_representative_mode_pointSuffix_labels(monkeypatch):
+    from pyCGM2.Mek.mek import mekRepresentative
+    seen = {}
+
+    def fakeRun(self):
+        seen["labels"] = [label for ctx in self.m_procedure.m_data.values() for label, _ in ctx]
+        return {"Left": ("t1", 0)}
+    monkeypatch.setattr(mekRepresentative.RepresentativeCycleFilter, "run", fakeRun)
+    cycles = {k + "_cgm": v for k, v in _side("L", [2], [2]).items()}
+    out = mekClassification.PFKEprocedure(_Norms(), dataType="representative", pointSuffix="cgm").run(_group(cycles))
+    assert out["Left"]["Class"] == "Crouch"
+    assert seen["labels"] and all(label.endswith("_cgm") for label in seen["labels"])
+
+
+class _OldStats:
+    def __init__(self, data):
+        self.data = data
+
+
+class _OldAnalysis:
+    """Stub Analysis for the old PFKEprocedure, built from the same cycles."""
+
+    def __init__(self, cycles):
+        data = {}
+        for label, items in cycles.items():
+            values = [np.asarray(v, float) for _, _, v in items]
+            side = "Left" if label.startswith("L") else "Right"
+            data[label, side] = {"values": values, "mean": np.mean(values, axis=0),
+                                 "median": np.median(values, axis=0)}
+        self.kinematicStats = _OldStats(data)
+
+
+@pytest.mark.parametrize("nFrames", [101, 51])
+@pytest.mark.parametrize("midStance", ["PFKE", "Perry", "Baker"])
+@pytest.mark.parametrize("dataType", ["cycle", "mean", "median"])
+def test_scores_match_old_module(nFrames, midStance, dataType):
+    from pyCGM2.Processing.Classification import classificationProcedures
+    rng = np.random.default_rng(1)
+    norms = _Norms(nFrames)
+    for joint in ("KneeAngles", "AnkleAngles"):
+        norms.data[joint]["mean"] = rng.normal(10, 5, (nFrames, 3))
+        norms.data[joint]["sd"] = rng.uniform(2, 6, (nFrames, 3))
+    cycles = {label: [("t1", i, rng.normal(12, 8, (101, 3))) for i in range(4)]
+              for label in ("LKneeAngles", "LAnkleAngles", "RKneeAngles", "RAnkleAngles")}
+    old = classificationProcedures.PFKEprocedure(norms, midStanceDefinition=midStance, dataType=dataType)
+    oldOut = old.run(_OldAnalysis(cycles), None)
+    new = mekClassification.PFKEprocedure(norms, midStanceDefinition=midStance, dataType=dataType).run(_group(cycles))
+    for side in ("Left", "Right"):
+        for key in ("Class", "KneePFKE", "AnklePFKE", "d"):
+            assert new[side][key] == pytest.approx(oldOut[side][key])
+
+
 def test_filter_rejects_non_condition_group():
     filt = mekClassification.ClassificationFilter(mekClassification.PFKEprocedure(_Norms()), FakeGroup())
     with pytest.raises(ValueError, match="Normalize"):

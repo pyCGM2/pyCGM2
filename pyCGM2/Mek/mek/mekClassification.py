@@ -131,8 +131,12 @@ class PFKEprocedure(ClassificationProcedure):
 
     Deliberate differences from ``pyCGM2.Processing.Classification.classificationProcedures``:
 
-    1. A score of exactly -1 or 1 counts as *within* (the old code left the class undefined
-       and raised ``UnboundLocalError``).
+    1. A score of exactly -1 or 1 counts as *within*. The old code used strict bounds, so on an
+       exact bound it returned ``Weird`` (e.g. ankle = 1 with knee in (-1, 1), now ``WNL``;
+       ankle in (-1, 1) with knee = +/-1, now ``WNL``), ``Impossible?`` for ankle > 1 with
+       knee = -1 (now ``Undetermined 1``), or raised ``UnboundLocalError`` for ankle < -1 with
+       knee = 1 (now ``True equinus``). The ``Weird`` class no longer exists. Off the bounds,
+       the classes are unchanged.
     2. An unknown ``midStanceDefinition`` raises ``ValueError`` (old: ``AttributeError`` later).
     3. NaN samples are skipped in the window mean (``nanmean``); in ``cycle`` mode a cycle with
        a non-finite score is left out of the median, with a warning.
