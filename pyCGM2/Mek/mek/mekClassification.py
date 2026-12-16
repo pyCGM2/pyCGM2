@@ -261,6 +261,86 @@ class PFKEprocedure(ClassificationProcedure):
         self.m_group = group
         return result
 
+    def _drawCurves(self, ax, group, joint: str, labelIndex: int):
+        """Mean +/- SD of the cycles of each side, and the normative band (green)."""
+        colors = {"Left": "red", "Right": "blue"}
+        frames = np.arange(101)
+        for side in self._sides():
+            label = self._labels(side)[labelIndex]
+            cycles = [np.asarray(v, dtype=float)[:, 0] for _, _, v, _ in mekLib.gatherCyclesByTrial(group, ANGLES, label)]
+            if not cycles:
+                continue
+            stack = np.stack(cycles)
+            mean, sd = np.nanmean(stack, axis=0), np.nanstd(stack, axis=0)
+            ax.plot(frames, mean, color=colors[side], linewidth=1)
+            ax.fill_between(frames, mean - sd, mean + sd, facecolor=colors[side], alpha=0.3, linewidth=0)
+        norm = self.m_normativeData.data[joint]
+        normMean = np.asarray(norm["mean"], dtype=float)[:, 0]
+        normSd = np.asarray(norm["sd"], dtype=float)[:, 0]
+        ax.fill_between(np.linspace(0, 100, normMean.shape[0]), normMean - normSd, normMean + normSd,
+                        facecolor="green", alpha=0.5, linewidth=0)
+        ax.set_xlim([0, 100])
+        ax.tick_params(labelsize=6)
+
+    def plot(self, group, title: Optional[str] = None):
+        """Plot the knee and ankle flexion of the condition and the PFKE scores.
+
+        Layout of the old ``PFKEprocedure.plot``: knee flexion (top left) and ankle flexion
+        (top right), mean +/- SD of the cycles (Left red, Right blue) over the normative band
+        (green); PFKE score plot (bottom), one point per classified side. `run` is called first
+        if the last run was not on this group.
+
+        Args:
+            group: moveck condition group.
+            title (Optional[str]): appended to the ``PFKE`` figure title.
+
+        Returns:
+            matplotlib.figure.Figure: the figure.
+        """
+        if self.m_group is not group:
+            self.run(group)
+
+        fig = plt.figure(facecolor="white")
+        gs = gridspec.GridSpec(nrows=2, ncols=2, height_ratios=[1, 3])
+        plt.subplots_adjust(wspace=0.5, hspace=0.5)
+        fig.suptitle("PFKE " + title if title is not None else "PFKE")
+
+        ax0 = fig.add_subplot(gs[0, 0])
+        ax1 = fig.add_subplot(gs[0, 1])
+        ax2 = fig.add_subplot(gs[1, 0:])
+
+        self._drawCurves(ax0, group, "KneeAngles", 0)
+        self._drawCurves(ax1, group, "AnkleAngles", 1)
+
+        for side, marker in (("Right", "*b"), ("Left", "*r")):
+            if side in self.m_sagPattern:
+                ax2.plot(self.m_sagPattern[side]["AnklePFKE"], self.m_sagPattern[side]["KneePFKE"], marker)
+
+        ax2.set_xlim([-6, 6])
+        ax2.set_ylim([-6, 6])
+        ax2.axvline(-1, color="black", ls="dashed")
+        ax2.axvline(1, color="black", ls="dashed")
+        ax2.axhline(1, color="black", ls="dashed")
+        for spine in ("left", "right", "bottom", "top"):
+            ax2.spines[spine].set_position(("data", 0))
+        ax2.plot(1, 0, ">k", transform=ax2.get_yaxis_transform(), clip_on=False)
+        ax2.plot([-1, 6], [-1, -1], ls="solid", color="black")
+
+        ax2.add_patch(Rectangle((1, 1), 5, 5, facecolor="green", alpha=0.5, fill=True))
+        ax2.add_patch(Rectangle((-1, 1), 2, 5, facecolor="purple", alpha=0.5, fill=True))
+        ax2.add_patch(Rectangle((-6, 0), 5, 6, facecolor="orange", alpha=0.5, fill=True))
+        ax2.add_patch(Rectangle((-6, -6), 5, 6, facecolor="red", alpha=0.5, fill=True))
+
+        ax2.text(-5, 3, "Jump", fontsize=6)
+        ax2.text(-5, -3, "True \n equinus", fontsize=6)
+        ax2.text(5, 3, "Crouch", fontsize=6)
+        ax2.text(0, 3, "Apparent \n equinus", fontsize=6, rotation=90)
+
+        ax0.set_title("Knee Flexion", size=8)
+        ax1.set_title("Ankle Flexion", size=8)
+        ax2.set_title("PFKE Score", size=8)
+        return fig
+
 
 class ClassificationFilter(object):
     """Filter running a classification procedure on a condition group.

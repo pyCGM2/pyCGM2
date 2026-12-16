@@ -236,6 +236,43 @@ def test_filter_runs_procedure():
     assert out["Right"]["Class"] == "WNL"
 
 
+# ---------------------------------------------------------------- plot
+
+def _markerLines(ax):
+    return [ln for ln in ax.get_lines() if ln.get_marker() == "*"]
+
+
+def test_plot_returns_three_axes():
+    import matplotlib.pyplot as plt
+    cycles = _side("L", [2, 2], [2, 2])
+    cycles.update(_side("R", [0, 0], [0, 0]))
+    fig = mekClassification.PFKEprocedure(_Norms()).plot(_group(cycles))
+    try:
+        assert len(fig.axes) == 3
+        assert len(_markerLines(fig.axes[2])) == 2
+        assert fig.axes[0].get_title() == "Knee Flexion"
+    finally:
+        plt.close(fig)
+
+
+def test_plot_one_side_only():
+    import matplotlib.pyplot as plt
+    fig = mekClassification.PFKEprocedure(_Norms()).plot(_group(_side("L", [0], [0])))
+    try:
+        assert len(_markerLines(fig.axes[2])) == 1
+    finally:
+        plt.close(fig)
+
+
+def test_plot_title():
+    import matplotlib.pyplot as plt
+    fig = mekClassification.PFKEprocedure(_Norms()).plot(_group(_side("L", [0], [0])), title="Condition1")
+    try:
+        assert fig._suptitle.get_text() == "PFKE Condition1"
+    finally:
+        plt.close(fig)
+
+
 # ---------------------------------------------------------------- sample store
 
 @needs_moveck
