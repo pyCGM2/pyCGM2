@@ -2,6 +2,7 @@
 Module contains functions for working with euler angles
 
 """
+import math
 import numpy as np
 import copy
 
@@ -33,6 +34,79 @@ def wrapEulerTo(inputAngles:np.ndarray, Dest:np.ndarray):
         OutputAngles = an
 
     return OutputAngles
+
+
+CARDAN_SEQUENCES = ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX")
+
+
+def cardanAngles(matrices:np.ndarray, sequence:str)->np.ndarray:
+    """
+    Vectorized decomposition of rotation matrices with a Cardan sequence (mobile axes).
+
+    ``R = R_i(a1) @ R_j(a2) @ R_k(a3)`` with ``sequence = "ijk"``. Same results as the
+    functions ``euler_xyz`` ... ``euler_zyx``, except at the gimbal lock, where the third
+    angle is set to 0.
+
+    Args:
+        matrices (np.ndarray): Rotation matrices, (3,3) or (n,3,3).
+        sequence (str): One of ``CARDAN_SEQUENCES``.
+
+    Returns:
+        np.ndarray: Angles (n,3) in radians, in the order of the sequence.
+    """
+    if sequence not in CARDAN_SEQUENCES:
+        raise ValueError(f"[pyCGM2] - euler sequence [{sequence}] unknown, choice: {', '.join(CARDAN_SEQUENCES)}")
+
+    R = np.asarray(matrices, dtype=float).reshape(-1, 3, 3)
+    i, j, k = ("XYZ".index(axis) for axis in sequence)
+    eps = 1.0 if (j - i) % 3 == 1 else -1.0  # +1 for a cyclic sequence (XYZ, YZX, ZXY)
+
+    a2 = np.arcsin(np.clip(eps*R[:, i, k], -1.0, 1.0))
+    a1 = np.arctan2(-eps*R[:, j, k], R[:, k, k])
+    a3 = np.arctan2(-eps*R[:, i, j], R[:, i, i])
+
+    # gimbal lock: only a1 +/- a3 is defined -> a3 = 0, a1 from R = R_i(a1) @ R_j(a2)
+    lock = np.abs(np.cos(a2)) <= np.spacing(np.single(1))*10
+    if lock.any():
+        a1[lock] = np.arctan2(eps*R[lock, k, j], R[lock, j, j])
+        a3[lock] = 0.0
+
+    return np.column_stack([a1, a2, a3])
+
+
+def unwrapCardanAngles(angles:np.ndarray, start:Optional[np.ndarray]=None)->np.ndarray:
+    """
+    Continuity of Cardan angles over time: same rule as ``wrapEulerTo`` applied frame by frame.
+
+    At each frame, the angles are wrapped to the previous frame, choosing between the two
+    equivalent solutions ``(a1, a2, a3)`` and ``(a1+pi, pi-a2, a3+pi)``.
+
+    Args:
+        angles (np.ndarray): Angles (n,3) in radians, **in the order of the sequence**
+            (the second column must be the middle angle of the sequence).
+        start (Optional[np.ndarray]): Reference of the first frame. Defaults to (0,0,0).
+
+    Returns:
+        np.ndarray: Unwrapped angles (n,3).
+    """
+    twoPi = 2.0*np.pi
+    angles = np.asarray(angles, dtype=float)
+    alternative = angles*np.array([1.0, -1.0, 1.0]) + np.pi
+
+    def _wrap(values, dest):
+        return [v + twoPi*math.floor((d - v + np.pi)/twoPi) for v, d in zip(values, dest)]
+
+    out = np.empty_like(angles)
+    dest = [0.0, 0.0, 0.0] if start is None else list(start)
+    for n, (current, other) in enumerate(zip(angles.tolist(), alternative.tolist())):
+        an = _wrap(current, dest)
+        bn = _wrap(other, dest)
+        if max(abs(d - b) for d, b in zip(dest, bn)) < max(abs(d - a) for d, a in zip(dest, an)):
+            an = bn
+        out[n] = an
+        dest = an
+
+    return out
 
 
 def _FixEuler(Dest, Curr):
