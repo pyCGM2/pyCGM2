@@ -26,6 +26,10 @@ Installation: `conda install -c pyCGM2/label/rc -c opensim-org -c conda-forge py
 - **Qualisys CGM2 workflow**  
   `ressources/qualisys_CGM2_workflow` (git subtree of github.com/pyCGM2/qualisys_CGM2_workflow):
   AIM models, marker set, QTM project settings and `.bat` templates. Not part of the conda package.
+- **Mek PFKE classification**  
+  `Mek/mek/mekClassification.py`, `Lib/mek/classification.pfke` and the flow script
+  `Apps/flow/flowMekClassification.py`: plantarflexor-knee extension couple index (Sangeux 2015)
+  of every condition of a `storage.h5`, exported as a table and one figure per condition.
 - **Anomaly**: new `MarkerGapDetectionProcedure`.
 - **OpenSim log**: OpenSim messages written to a log reset at each run; a summary and the
   distinct warnings and errors are reported in the pyCGM2 log (and in the QTM Messages window).

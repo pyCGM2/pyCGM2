@@ -348,6 +348,65 @@ def test_pfke_representative_adds_trial_cycle(monkeypatch):
     assert list(df["Cycle"]) == [0, 1]
 
 
+# ---------------------------------------------------------------- flow script
+
+def _appArgs(*argv):
+    from pyCGM2.Apps.flow import flowMekClassification
+    return flowMekClassification, flowMekClassification.getParser().parse_args(list(argv))
+
+
+def _fakePfke(monkeypatch, app, empty=False):
+    import pandas as pd
+    import matplotlib.pyplot as plt
+    seen = {}
+
+    def fake(h5pathFile, **kwargs):
+        seen.update(kwargs, h5pathFile=h5pathFile)
+        if empty:
+            return pd.DataFrame(columns=["Side"]), {}
+        figs = {} if not kwargs.get("figures", True) else {("Session 1", "Analysis 1", "Condition1"): plt.figure()}
+        return pd.DataFrame({"Side": ["Left"], "Class": ["WNL"]}), figs
+    monkeypatch.setattr(app.classification, "pfke", fake)
+    return seen
+
+
+def test_main_writes_xlsx_and_pngs(tmp_path, monkeypatch):
+    h5 = tmp_path / "123-storage.h5"
+    h5.write_bytes(b"")
+    app, args = _appArgs("-s", str(h5), "--dataType", "mean")
+    seen = _fakePfke(monkeypatch, app)
+    written = app.main(args)
+    assert [Path(w).name for w in written] == ["123-storage-pfke.xlsx",
+                                               "123-storage-pfke-Session 1-Analysis 1-Condition1.png"]
+    assert all(Path(w).exists() for w in written)
+    assert seen["ipp"] == "123" and seen["dataType"] == "mean" and seen["normativeData"] == "CGM23-msm"
+
+
+def test_main_noFigure(tmp_path, monkeypatch):
+    h5 = tmp_path / "123-storage.h5"
+    h5.write_bytes(b"")
+    app, args = _appArgs("-s", str(h5), "--noFigure", "-o", str(tmp_path / "out.xlsx"))
+    seen = _fakePfke(monkeypatch, app)
+    written = app.main(args)
+    assert [Path(w).name for w in written] == ["out.xlsx"]
+    assert seen["figures"] is False
+
+
+def test_main_no_condition_writes_nothing(tmp_path, monkeypatch):
+    h5 = tmp_path / "123-storage.h5"
+    h5.write_bytes(b"")
+    app, args = _appArgs("-s", str(h5))
+    _fakePfke(monkeypatch, app, empty=True)
+    assert app.main(args) == []
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["123-storage.h5"]
+
+
+def test_main_missing_storage_raises(tmp_path):
+    app, args = _appArgs("-s", str(tmp_path / "nope-storage.h5"))
+    with pytest.raises(FileNotFoundError):
+        app.main(args)
+
+
 # ---------------------------------------------------------------- sample store
 
 @needs_moveck
