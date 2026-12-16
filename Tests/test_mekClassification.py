@@ -273,6 +273,81 @@ def test_plot_title():
         plt.close(fig)
 
 
+# ---------------------------------------------------------------- Lib
+
+class _Root(FakeGroup):
+    pass
+
+
+def _fakeStore(monkeypatch, condition):
+    from pyCGM2.Lib.mek import classification
+    analysis = FakeGroup(groups={"Condition1": condition, "Poses": FakeGroup()})
+    root = _Root(groups={"Session 1": FakeGroup(groups={"Analysis 1": analysis})})
+
+    class _Storage:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def getStorage(self):
+            class _S:
+                def root(self_inner):
+                    return root
+            return _S()
+    monkeypatch.setattr(classification.mekInit, "Storage", _Storage)
+    monkeypatch.setattr(classification, "NormativeData", lambda name, modality: _Norms())
+    return classification
+
+
+def _bothSides():
+    cycles = _side("L", [2, 2], [2, 2])
+    cycles.update(_side("R", [0, 0], [0, 0]))
+    return _group(cycles)
+
+
+def test_pfke_table_columns_and_keys(monkeypatch):
+    import matplotlib.pyplot as plt
+    classification = _fakeStore(monkeypatch, _bothSides())
+    df, figs = classification.pfke("fake.h5", ipp="123")
+    try:
+        assert list(df["Side"]) == ["Left", "Right"]
+        assert list(df["Class"]) == ["Crouch", "WNL"]
+        assert list(df.columns) == classification.COLUMNS + ["Ipp", "Session", "Analysis", "Condition"]
+        assert set(df["Condition"]) == {"Condition1"} and set(df["Ipp"]) == {"123"}
+        assert list(figs) == [("Session 1", "Analysis 1", "Condition1")]
+    finally:
+        for fig in figs.values():
+            plt.close(fig)
+
+
+def test_pfke_no_figures(monkeypatch):
+    classification = _fakeStore(monkeypatch, _bothSides())
+    _, figs = classification.pfke("fake.h5", figures=False)
+    assert figs == {}
+
+
+def test_pfke_unknown_session_raises(monkeypatch):
+    classification = _fakeStore(monkeypatch, _bothSides())
+    with pytest.raises(ValueError, match="Session 9"):
+        classification.pfke("fake.h5", session="Session 9")
+
+
+def test_pfke_no_condition_empty_with_columns(monkeypatch):
+    classification = _fakeStore(monkeypatch, _bothSides())
+    df, figs = classification.pfke("fake.h5", conditions=["Nope"])
+    assert df.empty and figs == {}
+    assert list(df.columns) == classification.COLUMNS + ["Session", "Analysis", "Condition"]
+
+
+def test_pfke_representative_adds_trial_cycle(monkeypatch):
+    from pyCGM2.Mek.mek import mekRepresentative
+    monkeypatch.setattr(mekRepresentative.RepresentativeCycleFilter, "run",
+                        lambda self: {"Left": ("t1", 0), "Right": ("t1", 1)})
+    classification = _fakeStore(monkeypatch, _bothSides())
+    df, _ = classification.pfke("fake.h5", dataType="representative", figures=False)
+    assert "Trial" in df.columns and "Cycle" in df.columns
+    assert list(df["Cycle"]) == [0, 1]
+
+
 # ---------------------------------------------------------------- sample store
 
 @needs_moveck
