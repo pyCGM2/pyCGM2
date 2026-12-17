@@ -17,6 +17,7 @@ LOGGER = pyCGM2.LOGGER
 from pyCGM2.Utils import files
 from pyCGM2.Tools import uiTools
 from pyCGM2.flow import settingsHandler
+from pyCGM2.flow import flowModelling
 from pyCGM2.Lib import emg
 from pyCGM2.Nexus import nexus
 
@@ -40,11 +41,15 @@ def main(args=None):
         parser.add_argument('-dp', '--data_path', type=str,
                             default=None)  
         parser.add_argument('-c', '--conditions', nargs='*', help='list of conditions',required=False)
+        parser.add_argument('-m', '--modelling', action='store_true',
+                            help='run the CGM calibration and fitting of the fitting trials '
+                                 '(static trial selected by the CalibrationID of each trial)')
         args = parser.parse_args()
 
     data_path = args.data_path
     userSettings = args.userSettings
     forcedConditions = args.conditions if args.conditions is not None else []
+    modellingFlag = getattr(args, "modelling", False)
 
     if data_path is None:
         nexusCon = nexus.NexusConnection()
@@ -67,6 +72,8 @@ def main(args=None):
     files.createDir(processedPath)
 
 
+    cgmProcessing = flowModelling.FlowCgmProcessing(userSettings, processedPath) if modellingFlag else None
+
     conditions = settingsHandler.list_conditions(userSettings)
     for condition in conditions:
         if condition in forcedConditions or forcedConditions == []:
@@ -83,6 +90,17 @@ def main(args=None):
                 files.copyPaste(  data_path+trial, processedPath+trial)
 
             conditionInfo = settingsHandler.get_condition(userSettings,condition)
+
+            # CGM calibration (static of the CalibrationID of each fitting trial) then fitting
+            if modellingFlag and trialnames != []:
+                for calibrationId in settingsHandler.get_calibration_ids_by_condition(userSettings, condition):
+                    if str(calibrationId) not in cgmProcessing.models: # a static shared by several conditions is calibrated once
+                        staticTrial = settingsHandler.get_calibration(userSettings, calibrationId)["StaticTrial"]
+                        files.copyPaste(data_path+staticTrial, processedPath+staticTrial)
+                        cgmProcessing.calibrate(calibrationId)
+
+                for trial in trialnames:
+                    cgmProcessing.fit(trial)
 
             if emgTrialNames != []:     
                 emg.processEMG(processedPath,

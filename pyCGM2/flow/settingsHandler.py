@@ -290,6 +290,80 @@ def get_FittingTrials(settings):
         trials.append(it["File"])
     return trials
 
+def get_calibration(settings, calibration_id):
+    """Return a calibration item (static trial, flat foot options, translators, weights).
+
+    Args:
+        settings (dict): flow user settings.
+        calibration_id: Calibration identifier (``ID`` of a ``Calibration`` item).
+
+    Returns:
+        dict: The calibration item.
+
+    Raises:
+        Exception: If the calibration is not found.
+    """
+    for it in settings.get("Calibration", []) or []:
+        if str(it.get("ID")) == str(calibration_id):
+            return it
+    raise Exception(f"[pyCGM2] Calibration ID [{calibration_id}] not found")
+
+
+def get_fitting_trial(settings, filename):
+    """Return the fitting item of a trial file.
+
+    Args:
+        settings (dict): flow user settings.
+        filename (str): Trial filename.
+
+    Returns:
+        dict: The fitting item (File, CalibrationID, Mfpa, ConditionID ...).
+
+    Raises:
+        Exception: If the trial is not a fitting trial.
+    """
+    for it in settings.get("Fitting", {}).get("Trials", []) or []:
+        if it.get("File") == filename:
+            return it
+    raise Exception(f"[pyCGM2] Fitting trial [{filename}] not found")
+
+
+def get_calibration_ids_by_condition(settings, condition_id):
+    """Return the calibration IDs used by the fitting trials of a condition (ordered, unique).
+
+    Args:
+        settings (dict): flow user settings.
+        condition_id (str): Condition identifier (e.g. ``Condition1``).
+
+    Returns:
+        list: CalibrationIDs.
+    """
+    ids = []
+    for trial in get_trials_by_condition(settings, condition_id):
+        calibration_id = get_fitting_trial(settings, trial).get("CalibrationID")
+        if calibration_id is None:
+            raise Exception(f"[pyCGM2] No CalibrationID for the fitting trial [{trial}]")
+        if calibration_id not in ids:
+            ids.append(calibration_id)
+    return ids
+
+
+def get_fitting_trials_by_calibration(settings, calibration_id, condition_id=None):
+    """Return the fitting trial files associated with a calibration.
+
+    Args:
+        settings (dict): flow user settings.
+        calibration_id: Calibration identifier.
+        condition_id (str, optional): Restrict to the trials of a condition.
+
+    Returns:
+        list: Trial filenames.
+    """
+    return [it["File"] for it in settings.get("Fitting", {}).get("Trials", []) or []
+            if str(it.get("CalibrationID")) == str(calibration_id)
+            and (condition_id is None or it.get("ConditionID") == condition_id)]
+
+
 def get_CalibrationTrials(settings):
     """Return the static (calibration) trial files.
 
