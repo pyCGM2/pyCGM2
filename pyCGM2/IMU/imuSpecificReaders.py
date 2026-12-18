@@ -42,6 +42,22 @@ def read_imu_kinventCsv(filepath: str) -> pd.DataFrame:
     Returns:
         pd.DataFrame: Data with only the selected columns, renamed and converted.
     """
+    return convert_imu_kinventDataframe(pd.read_csv(filepath, header=None))
+
+
+def convert_imu_kinventDataframe(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Select, rename and convert the columns of a raw Kinvent table.
+
+    ``df_raw`` holds the csv content as written by the Kinvent application (no header,
+    integer columns in raw sensor counts, columns indexed from 0), for example the
+    content of the csv stored in a h5 file. See :func:`read_imu_kinventCsv`.
+
+    Args:
+        df_raw (pd.DataFrame): Raw Kinvent table, columns indexed by position.
+
+    Returns:
+        pd.DataFrame: Data with only the selected columns, renamed and converted.
+    """
     imuTranslators  = readers.openFile(pyCGM2.PYCGM2_SETTINGS_FOLDER +"IMU\\","kiventKForceIMU.translators")
     translators = imuTranslators["Translators"]
 
@@ -62,8 +78,6 @@ def read_imu_kinventCsv(filepath: str) -> pd.DataFrame:
         "Magneto.Z":         (32768, 2500.0 / 32768),
     }
 
-
-    df_raw = pd.read_csv(filepath, header=None)
     df = df_raw.iloc[:, list(translators.values())].copy()
     df.columns = pd.Index(list(translators.keys()))
 
@@ -71,7 +85,4 @@ def read_imu_kinventCsv(filepath: str) -> pd.DataFrame:
         if label in df.columns:
             df[label] = (df[label] - offset) * scale
 
-    return df
-    
-    
     return df
